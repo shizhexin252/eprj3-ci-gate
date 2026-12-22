@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eprj3-ci-gate"
-version = "0.1.0"
+version = "0.2.0"
 description = "嘉立创 EDA .eprj3 工程 CI 门禁：原理图/PCB/BOM 一致性自动检查"
 readme = "README.md"
 requires-python = ">=3.9"
