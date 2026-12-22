@@ -1,0 +1,48 @@
+"""配置文件加载与校验（JSON，零依赖）。
+
+示例：
+{
+  "rules": {"missing_supplier_part": "off", "missing_footprint": "warning"},
+  "supplier_part_exempt": ["CPU1"],
+  "supplier_part_exempt_prefixes": ["MH", "TP"]
+}
+"""
+from __future__ import annotations
+
+import json
+
+from .parser import ParseError
+from .rules import DEFAULT_LEVELS, LEVELS
+
+
+def load_config(path):
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            config = json.load(fh)
+    except OSError as exc:
+        raise ParseError(f"无法读取配置文件 {path}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise ParseError(f"配置文件不是合法 JSON {path}: {exc}") from exc
+    if not isinstance(config, dict):
+        raise ParseError("配置文件顶层必须是 JSON 对象")
+    rules = config.get("rules", {})
+    if not isinstance(rules, dict):
+        raise ParseError("配置 rules 必须是对象")
+    for name, level in rules.items():
+        if name not in DEFAULT_LEVELS:
+            raise ParseError(
+                f"未知规则 {name!r}，可用规则: {', '.join(sorted(DEFAULT_LEVELS))}"
+            )
+        if level not in LEVELS:
+            raise ParseError(
+                f"规则 {name} 的级别 {level!r} 不合法，应为 error/warning/off"
+            )
+    for key in ("supplier_part_exempt", "supplier_part_exempt_prefixes"):
+        value = config.get(key, [])
+        if not isinstance(value, list) or not all(
+            isinstance(v, str) for v in value
+        ):
+            raise ParseError(f"配置 {key} 必须是字符串数组")
+    return config
