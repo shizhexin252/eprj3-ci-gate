@@ -36,8 +36,10 @@
    Convert to PCB 等默认值），实例通过 `Device` 属性的 uuid 引用
    DEVICE 文档。合并规则：实例非空值覆盖器件默认值。只看实例层会
    大量误报缺封装。
-5. **Footprint 是 UUID** 不是封装名。做缺失检查只需判空；封装名解析
-   是后续版本（BOM 导出）要解决的问题。
+5. **Footprint 是 UUID** 不是封装名；封装名在器件的
+   `Supplier Footprint` 属性里（0603、SOT-23 等，官方大样本
+   1060 个位号中 1004 个有此属性）。BOM 封装列优先用它，
+   没有时回退 UUID。缺失检查对 Footprint 判空。
 6. **日志式最终一致性**：同文档内同 type+id 多条记录保留 ticket
    最大者；删除记录的 body 为空字符串 `""`。不处理去重会读到已删器件。
 7. 无 Designator 属性的 COMPONENT 是电源/地/网络端口/图纸符号，
@@ -48,8 +50,9 @@
 | 目标字段 | 来源 |
 |---|---|
 | 位号 | 实例 ATTR `Designator`（多部件器件共享位号，按位号去重） |
-| 封装 | DEVICE `META.attributes.Footprint`（UUID），少数在实例 ATTR |
+| 封装 | `Supplier Footprint`（封装名）优先；`Footprint`（UUID）回退 |
 | 嘉立创编号 | `Supplier Part`，形如 `C25879` |
 | DNP 不装配 | `Add into BOM` = no |
 | 不转 PCB | `Convert to PCB` = no（一致性检查豁免） |
 | 器件身份 | 实例 ATTR `Device`（uuid）；同位号多部件应同 Device |
+| 器件值/名称 | `Value` 优先；`Name` 形如 `={Manufacturer Part}` 时解析引用；回退 DEVICE 标题 |
