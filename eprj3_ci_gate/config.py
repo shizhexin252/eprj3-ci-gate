@@ -4,7 +4,8 @@
 {
   "rules": {"missing_supplier_part": "off", "missing_footprint": "warning"},
   "supplier_part_exempt": ["CPU1"],
-  "supplier_part_exempt_prefixes": ["MH", "TP"]
+  "supplier_part_exempt_prefixes": ["MH", "TP"],
+  "bom_path": "hardware/bom.csv"
 }
 """
 from __future__ import annotations
@@ -45,4 +46,7 @@ def load_config(path):
             isinstance(v, str) for v in value
         ):
             raise ParseError(f"配置 {key} 必须是字符串数组")
+    bom_path = config.get("bom_path")
+    if bom_path is not None and not isinstance(bom_path, str):
+        raise ParseError("配置 bom_path 必须是字符串路径")
     return config
