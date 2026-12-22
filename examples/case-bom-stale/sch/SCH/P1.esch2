@@ -1,0 +1,21 @@
+{"type": "DOCHEAD", "ticket": 1, "id": ""}||{"docType": "SCH_PAGE", "uuid": "sch-page-1"}|
+{"type": "COMPONENT", "ticket": 10, "id": "e1"}||{"partId": "dev-resistor-0001", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 11, "id": "e1-a0"}||{"parentId": "e1", "key": "Designator", "value": "R1"}|
+{"type": "ATTR", "ticket": 12, "id": "e1-a1"}||{"parentId": "e1", "key": "Device", "value": "dev-resistor-0001"}|
+{"type": "COMPONENT", "ticket": 20, "id": "e2"}||{"partId": "dev-resistor-0001", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 21, "id": "e2-a0"}||{"parentId": "e2", "key": "Designator", "value": "R9"}|
+{"type": "ATTR", "ticket": 22, "id": "e2-a1"}||{"parentId": "e2", "key": "Device", "value": "dev-resistor-0001"}|
+{"type": "ATTR", "ticket": 99, "id": "e2-a0"}||{"parentId": "e2", "key": "Designator", "value": "R2"}|
+{"type": "COMPONENT", "ticket": 30, "id": "e3"}||{"partId": "dev-capacitor-0002", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 31, "id": "e3-a0"}||{"parentId": "e3", "key": "Designator", "value": "C1"}|
+{"type": "ATTR", "ticket": 32, "id": "e3-a1"}||{"parentId": "e3", "key": "Device", "value": "dev-capacitor-0002"}|
+{"type": "COMPONENT", "ticket": 40, "id": "e4"}||{"partId": "dev-resistor-0001", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 41, "id": "e4-a0"}||{"parentId": "e4", "key": "Designator", "value": "R99"}|
+{"type": "ATTR", "ticket": 42, "id": "e4-a1"}||{"parentId": "e4", "key": "Device", "value": "dev-resistor-0001"}|
+{"type":"COMPONENT","ticket":50,"id":"e4"}||""|
+{"type":"ATTR","ticket":51,"id":"e4-a0"}||""|
+{"type":"ATTR","ticket":52,"id":"e4-a1"}||""|
+{"type": "DOCHEAD", "ticket": 1000, "id": ""}||{"docType": "DEVICE", "uuid": "dev-resistor-0001"}|
+{"type": "META", "ticket": 1001, "id": "META"}||{"title": "R_10k", "attributes": {"Footprint": "fp-0603-uuid", "Supplier Footprint": "0603", "Supplier Part": "C25804", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
+{"type": "DOCHEAD", "ticket": 1010, "id": ""}||{"docType": "DEVICE", "uuid": "dev-capacitor-0002"}|
+{"type": "META", "ticket": 1011, "id": "META"}||{"title": "C_100n", "attributes": {"Footprint": "fp-0603-uuid", "Supplier Footprint": "0603", "Supplier Part": "C14663", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
