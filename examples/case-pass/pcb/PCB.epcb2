@@ -1,0 +1,14 @@
+{"type": "DOCHEAD", "ticket": 1, "id": ""}||{"docType": "PCB", "uuid": "pcb-1"}|
+{"type": "COMPONENT", "ticket": 10, "id": "p1"}||{"partId": "dev-resistor-0001", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 11, "id": "p1-a0"}||{"parentId": "p1", "key": "Designator", "value": "R1"}|
+{"type": "ATTR", "ticket": 12, "id": "p1-a1"}||{"parentId": "p1", "key": "Device", "value": "dev-resistor-0001"}|
+{"type": "COMPONENT", "ticket": 20, "id": "p2"}||{"partId": "dev-resistor-0001", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 21, "id": "p2-a0"}||{"parentId": "p2", "key": "Designator", "value": "R2"}|
+{"type": "ATTR", "ticket": 22, "id": "p2-a1"}||{"parentId": "p2", "key": "Device", "value": "dev-resistor-0001"}|
+{"type": "COMPONENT", "ticket": 30, "id": "p3"}||{"partId": "dev-capacitor-0002", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 31, "id": "p3-a0"}||{"parentId": "p3", "key": "Designator", "value": "C1"}|
+{"type": "ATTR", "ticket": 32, "id": "p3-a1"}||{"parentId": "p3", "key": "Device", "value": "dev-capacitor-0002"}|
+{"type": "DOCHEAD", "ticket": 1000, "id": ""}||{"docType": "DEVICE", "uuid": "dev-resistor-0001"}|
+{"type": "META", "ticket": 1001, "id": "META"}||{"title": "R_10k", "attributes": {"Footprint": "fp-0603-uuid", "Supplier Part": "C25804", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
+{"type": "DOCHEAD", "ticket": 1010, "id": ""}||{"docType": "DEVICE", "uuid": "dev-capacitor-0002"}|
+{"type": "META", "ticket": 1011, "id": "META"}||{"title": "C_100n", "attributes": {"Footprint": "fp-0603-uuid", "Supplier Part": "C14663", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
