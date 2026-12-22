@@ -1,6 +1,8 @@
 # 把本文件复制到你自己仓库的 .github/workflows/eprj3-ci.yml，
 # 并把 PROJECT_DIR 改成你的 .eprj3 工程目录。
-# 每次 push / PR 自动检查原理图与 PCB 一致性，不合格则 CI 红灯。
+# 每次 push / PR 自动检查原理图/PCB 一致性与 BOM 是否过期，不合格则 CI 红灯。
+# 工程目录下有 bom.csv 时自动校验；生成方式：
+#   python -m eprj3_ci_gate bom <工程目录> -o <工程目录>/bom.csv
 name: eprj3 CI 门禁
 
 on:
@@ -9,11 +11,13 @@ on:
       - "**.eprj3"
       - "sch/**"
       - "pcb/**"
+      - "**/bom.csv"
   pull_request:
     paths:
       - "**.eprj3"
       - "sch/**"
       - "pcb/**"
+      - "**/bom.csv"
 
 env:
   PROJECT_DIR: . # ← 改成你的 .eprj3 工程目录，如 hardware/my-board
