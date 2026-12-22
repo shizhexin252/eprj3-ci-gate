@@ -1,11 +1,12 @@
 # 测试案例
 
-三个自造的最小 `.eprj3` 工程案例（手写记录，非官方样本），
+四个自造的最小 `.eprj3` 工程案例（手写记录，非官方样本），
 在仓库根目录运行：
 
 ## case-pass：一致，通过
 
-原理图与 PCB 均为 R1、R2、C1，封装与嘉立创编号齐全。
+原理图与 PCB 均为 R1、R2、C1，封装与嘉立创编号齐全，
+且目录内 `bom.csv` 与工程一致（BOM 过期校验通过）。
 案例内含一条 ticket 更新记录（位号 R9→R2，以 ticket 大者为准）
 和一条删除记录（R99 已删），验证日志式去重。
 
@@ -35,6 +36,23 @@ python -m eprj3_ci_gate examples/case-missing
 python -m eprj3_ci_gate examples/case-missing --config examples/case-missing/config.json
 # config 把 missing_footprint 降为 warning
 # 预期：✅ 通过（警告 3），退出码 0
+```
+
+## case-bom-stale：BOM 过期，报红
+
+工程与 case-pass 相同（R1、R2、C1，器件带 Supplier Footprint
+封装名 0603），但已提交的 `bom.csv` 是旧版本，三类差异齐全：
+R2 是原理图新增、BOM 里没有；D1 是 BOM 里有、原理图已删；
+C1 的嘉立创编号对不上（BOM 为 C99999、工程为 C14663）。
+
+```bash
+python -m eprj3_ci_gate examples/case-bom-stale
+# 预期：❌ 未通过，3 条 bom_stale 错误（C1/D1/R2），退出码 1
+
+# 修复方式：重新生成 BOM 后再检查即通过
+python -m eprj3_ci_gate bom examples/case-bom-stale -o examples/case-bom-stale/bom.csv
+python -m eprj3_ci_gate examples/case-bom-stale
+# 预期：✅ 通过，退出码 0（演示后请还原 bom.csv 以保留案例）
 ```
 
 ## github-action
