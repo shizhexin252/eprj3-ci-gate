@@ -22,6 +22,11 @@ def render_markdown(result) -> str:
         f"PCB：{stats.get('pcb_files', 0)} 个文件，"
         f"{stats.get('pcb_designators', 0)} 个位号",
     ]
+    if stats.get("bom_file"):
+        lines.append(
+            f"- BOM：已校验 {stats['bom_file']}"
+            f"（工程生成 {stats.get('bom_rows', 0)} 行）"
+        )
     if result.dnp_designators:
         lines.append(
             "- DNP（不装配）位号：" + ", ".join(result.dnp_designators)
