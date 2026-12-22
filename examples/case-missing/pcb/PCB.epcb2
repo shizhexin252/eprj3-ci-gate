@@ -1,0 +1,22 @@
+{"type": "DOCHEAD", "ticket": 1, "id": ""}||{"docType": "PCB", "uuid": "pcb-1"}|
+{"type": "COMPONENT", "ticket": 10, "id": "p1"}||{"partId": "dev-resistor-0001", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 11, "id": "p1-a0"}||{"parentId": "p1", "key": "Designator", "value": "R1"}|
+{"type": "ATTR", "ticket": 12, "id": "p1-a1"}||{"parentId": "p1", "key": "Device", "value": "dev-resistor-0001"}|
+{"type": "COMPONENT", "ticket": 20, "id": "p2"}||{"partId": "dev-mcu-0003", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 21, "id": "p2-a0"}||{"parentId": "p2", "key": "Designator", "value": "U1"}|
+{"type": "ATTR", "ticket": 22, "id": "p2-a1"}||{"parentId": "p2", "key": "Device", "value": "dev-mcu-0003"}|
+{"type": "COMPONENT", "ticket": 30, "id": "p3"}||{"partId": "dev-custom-0004", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 31, "id": "p3-a0"}||{"parentId": "p3", "key": "Designator", "value": "X1"}|
+{"type": "ATTR", "ticket": 32, "id": "p3-a1"}||{"parentId": "p3", "key": "Device", "value": "dev-custom-0004"}|
+{"type": "COMPONENT", "ticket": 40, "id": "p4"}||{"partId": "dev-led-0005", "x": 0, "y": 0}|
+{"type": "ATTR", "ticket": 41, "id": "p4-a0"}||{"parentId": "p4", "key": "Designator", "value": "D1"}|
+{"type": "ATTR", "ticket": 42, "id": "p4-a1"}||{"parentId": "p4", "key": "Device", "value": "dev-led-0005"}|
+{"type": "ATTR", "ticket": 43, "id": "p4-a2"}||{"parentId": "p4", "key": "Add into BOM", "value": "no"}|
+{"type": "DOCHEAD", "ticket": 1000, "id": ""}||{"docType": "DEVICE", "uuid": "dev-resistor-0001"}|
+{"type": "META", "ticket": 1001, "id": "META"}||{"title": "R_10k", "attributes": {"Footprint": "fp-0603-uuid", "Supplier Part": "C25804", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
+{"type": "DOCHEAD", "ticket": 1010, "id": ""}||{"docType": "DEVICE", "uuid": "dev-mcu-0003"}|
+{"type": "META", "ticket": 1011, "id": "META"}||{"title": "MCU", "attributes": {"Footprint": "fp-qfn32-uuid", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
+{"type": "DOCHEAD", "ticket": 1020, "id": ""}||{"docType": "DEVICE", "uuid": "dev-custom-0004"}|
+{"type": "META", "ticket": 1021, "id": "META"}||{"title": "CUSTOM", "attributes": {"Add into BOM": "yes", "Convert to PCB": "yes"}}|
+{"type": "DOCHEAD", "ticket": 1030, "id": ""}||{"docType": "DEVICE", "uuid": "dev-led-0005"}|
+{"type": "META", "ticket": 1031, "id": "META"}||{"title": "LED", "attributes": {"Footprint": "fp-0603-uuid", "Supplier Part": "C2290", "Add into BOM": "yes", "Convert to PCB": "yes"}}|
