@@ -6,8 +6,12 @@ error / warning / off。error 级问题使 CLI 退出码为 1。
 from __future__ import annotations
 
 import collections
+import os
 import re
 from dataclasses import dataclass, field
+
+from .bom import diff_bom, generate_bom_rows
+from .parser import ParseError
 
 C_NUMBER = re.compile(r"^C\d+$")
 LEVELS = ("error", "warning", "off")
@@ -18,6 +22,7 @@ DEFAULT_LEVELS = {
     "missing_footprint": "error",
     "missing_supplier_part": "warning",
     "dnp_mismatch": "warning",
+    "bom_stale": "error",
 }
 
 RULE_TITLES = {
@@ -26,6 +31,7 @@ RULE_TITLES = {
     "missing_footprint": "缺封装",
     "missing_supplier_part": "缺嘉立创编号",
     "dnp_mismatch": "DNP 不装配标记不一致",
+    "bom_stale": "BOM 过期（与工程不一致）",
 }
 
 
@@ -90,8 +96,13 @@ def _merged_list(project, comps):
     return [project.merged_attrs(c) for c in comps]
 
 
-def run_checks(project, config=None) -> CheckResult:
-    """对已加载工程运行全部规则。config 为已校验的配置 dict。"""
+def run_checks(project, config=None, bom_path=None) -> CheckResult:
+    """对已加载工程运行全部规则。config 为已校验的配置 dict。
+
+    bom_path 为已提交 BOM 的路径；未指定时用配置 bom_path，
+    再未指定时用工程目录下 bom.csv。文件不存在则跳过 BOM
+    过期校验；显式指定（参数或配置）但不存在时抛 ParseError。
+    """
     config = config or {}
     levels = dict(DEFAULT_LEVELS)
     levels.update(config.get("rules", {}))
@@ -178,6 +189,30 @@ def run_checks(project, config=None) -> CheckResult:
             where = "原理图" if des in sch_dnp else "PCB"
             emit("dnp_mismatch", des,
                  f"DNP（不装配）标记仅出现在{where}侧，两侧不一致")
+
+    # 规则 6：BOM 过期校验（与已提交 BOM 比对增/删/改）
+    explicit_bom = bom_path or config.get("bom_path")
+    resolved_bom = explicit_bom or os.path.join(project.path, "bom.csv")
+    result.stats["bom_rows"] = len(generate_bom_rows(project))
+    if os.path.isfile(resolved_bom):
+        result.stats["bom_file"] = resolved_bom
+        try:
+            with open(resolved_bom, encoding="utf-8-sig",
+                      newline="") as fh:
+                committed_text = fh.read()
+        except OSError as exc:
+            raise ParseError(
+                f"无法读取 BOM 文件 {resolved_bom}: {exc}") from exc
+        try:
+            diffs = diff_bom(project, committed_text, resolved_bom)
+        except ParseError as exc:
+            emit("bom_stale", "-", str(exc))
+        else:
+            for des, message in diffs:
+                emit("bom_stale", des, message)
+    elif explicit_bom:
+        raise ParseError(f"指定的 BOM 文件不存在: {explicit_bom}")
+    # 默认 bom.csv 不存在：跳过，不报错
 
     result.issues.sort(key=lambda i: (i.level != "error", i.rule, i.designator))
     return result
