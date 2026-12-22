@@ -12,7 +12,8 @@
 
 - 改了原理图忘记同步 PCB，位号对不上；
 - 器件缺封装、缺嘉立创编号，SMT 下单时才发现要人工匹配；
-- 重复位号、DNP（不装配）标记两侧不一致。
+- 重复位号、DNP（不装配）标记两侧不一致；
+- 改了原理图忘记重新导出 BOM，仓库里的 BOM 和工程对不上。
 
 `.eprj3` 工程主打 Git 友好，但生态里缺少提交时自动拦截这类
 一致性问题的门禁工具。本工具离线解析工程源文件（不依赖 EDA
@@ -22,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.1 已实现）
+## 功能（v0.2 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -31,17 +32,21 @@
 | `missing_footprint` | 错误 | 合并器件层属性后 Footprint 为空 |
 | `missing_supplier_part` | 警告 | Supplier Part 不是嘉立创 C 编号（可配置豁免名单/前缀） |
 | `dnp_mismatch` | 警告 | DNP 不装配标记两侧不一致；报告列出全部 DNP 位号 |
+| `bom_stale` | 错误 | 已提交 BOM 与工程不一致（位号新增/删除、值/封装/编号/DNP 变更、数量不符） |
 
 - 解析层处理 `.eprj3` 的多文档内嵌、实例+器件两层属性合并、
   ticket 日志去重与删除记录（见 [docs/format-notes.md](docs/format-notes.md)）。
 - 报告支持 Markdown（人读/PR 评论）与 JSON（机器读）。
 - 规则可通过 JSON 配置文件开关与调整级别（error/warning/off）。
+- **BOM 生成**：`bom` 子命令由原理图生成标准 BOM（CSV），按
+  「器件值/名称 + 封装 + 嘉立创编号 + DNP」聚合，位号自然序排列。
+- **BOM 过期校验**：检查时若工程目录有 `bom.csv`（或 `--bom` /
+  配置 `bom_path` 指定），自动与工程比对，差异逐条报红；
+  没有 BOM 文件则跳过。比对容忍 CRLF、末尾空行与列序不同。
 - 附 GitHub Action 模板，push/PR 时自动门禁。
 
 ### 计划中（未实现）
 
-- v0.2：由工程生成标准 BOM，并与仓库内已提交 BOM 做差异校验
-  （防 BOM 过期）；封装名解析。
 - 后续：PR 评论报告、可选的 AI 解释层（默认关闭，不接模型也能完整使用）。
 
 ## 安装与运行
@@ -52,6 +57,11 @@
 python -m eprj3_ci_gate <你的 .eprj3 工程目录>
 python -m eprj3_ci_gate <工程目录> --format json
 python -m eprj3_ci_gate <工程目录> --config gate-config.json --output report.md
+
+# 生成标准 BOM 并提交到仓库，之后每次检查自动校验它是否过期
+python -m eprj3_ci_gate bom <工程目录> -o <工程目录>/bom.csv
+python -m eprj3_ci_gate <工程目录>            # 自动校验 bom.csv
+python -m eprj3_ci_gate <工程目录> --bom path/to/bom.csv   # 指定路径
 ```
 
 退出码：`0` 通过（可有警告）/ `1` 有错误级问题 / `2` 用法或解析错误。
@@ -62,7 +72,8 @@ python -m eprj3_ci_gate <工程目录> --config gate-config.json --output report
 {
   "rules": {"missing_supplier_part": "off", "missing_footprint": "warning"},
   "supplier_part_exempt": ["CPU1"],
-  "supplier_part_exempt_prefixes": ["MH", "TP"]
+  "supplier_part_exempt_prefixes": ["MH", "TP"],
+  "bom_path": "hardware/bom.csv"
 }
 ```
 
@@ -71,7 +82,7 @@ python -m eprj3_ci_gate <工程目录> --config gate-config.json --output report
 
 ## 测试案例与预期结果
 
-`examples/` 下三个自造最小工程（详见 [examples/README.md](examples/README.md)）：
+`examples/` 下四个自造最小工程（详见 [examples/README.md](examples/README.md)）：
 
 | 案例 | 命令 | 预期 |
 |---|---|---|
@@ -79,6 +90,7 @@ python -m eprj3_ci_gate <工程目录> --config gate-config.json --output report
 | case-mismatch | `python -m eprj3_ci_gate examples/case-mismatch` | ❌ R2/R3 位号不一致，退出码 1 |
 | case-missing | `python -m eprj3_ci_gate examples/case-missing` | ❌ X1 缺封装（错误）+ 缺编号警告，退出码 1 |
 | case-missing + 配置 | 同上加 `--config examples/case-missing/config.json` | ✅ 通过（警告 3），退出码 0 |
+| case-bom-stale | `python -m eprj3_ci_gate examples/case-bom-stale` | ❌ BOM 过期 3 条（增/删/改），退出码 1 |
 
 单元测试：
 
@@ -96,20 +108,24 @@ python -m unittest discover -s tests -v
 | 规则可配置（开关/级别/豁免） | case-missing 带配置退出码 0 | ✅ v0.1 |
 | Markdown/JSON 报告与退出码 | CLI 两种格式均可输出 | ✅ v0.1 |
 | GitHub Action 模板 | examples/github-action 模板 + 本仓库 CI | ✅ v0.1 |
-| BOM 生成与过期校验 | 案例工程验证 | ⏳ v0.2 计划 |
+| BOM 生成与过期校验 | case-pass 带 bom.csv 通过、case-bom-stale 报红 | ✅ v0.2 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
 
-- v0.1（当前）：解析层 + 5 条规则 + CLI + 报告 + Action 模板 + 3 案例。
-- v0.2：BOM 生成与差异校验、封装名解析。
+- v0.1：解析层 + 5 条规则 + CLI + 报告 + Action 模板 + 3 案例。
+- v0.2（当前）：BOM 生成与过期校验（`bom_stale` 规则）、第 4 个案例。
 - 提交前：演示视频、README 案例截图、真实工程走查。
 
 ## 限制说明
 
 - 只读检查，不修改工程文件；不做 DRC、不做语义 Diff。
 - 装配变体（variant）文件暂未解析。
-- Footprint 目前只有 UUID，缺失检查判空；封装名将在 BOM 功能中解决。
+- BOM 封装列优先用器件的 `Supplier Footprint` 属性（真实工程中
+  是 0603、SOT-23 等封装名）；器件没有该属性时回退输出
+  `Footprint` 的 UUID（如实输出，不编造名称）。官方大样本
+  1060 个位号中 1004 个有封装名、56 个回退 UUID（多为 CPU、
+  连接器、安装孔等结构件）。
 - PCB 侧常不带 Add into BOM 属性，此时 DNP 只列清单不做双向比较，
   避免误报。
 
