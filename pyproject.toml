@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eprj3-ci-gate"
+version = "0.1.0"
+description = "嘉立创 EDA .eprj3 工程 CI 门禁：原理图/PCB/BOM 一致性自动检查"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+eprj3-ci-gate = "eprj3_ci_gate.cli:main"
+
+[tool.setuptools]
+packages = ["eprj3_ci_gate"]
