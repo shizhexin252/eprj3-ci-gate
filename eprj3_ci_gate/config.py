@@ -50,3 +50,19 @@ def load_config(path):
     if bom_path is not None and not isinstance(bom_path, str):
         raise ParseError("配置 bom_path 必须是字符串路径")
     return config
+
+
+def default_config() -> dict:
+    """--init 生成的默认配置：全部规则用默认级别，
+    豁免名单留空并给出常见结构件前缀示例（注释见 README）。"""
+    return {
+        "rules": dict(DEFAULT_LEVELS),
+        "supplier_part_exempt": [],
+        "supplier_part_exempt_prefixes": ["MH", "TP"],
+        # 不写 bom_path：默认用工程目录下 bom.csv，没有则跳过校验；
+        # 需要指定路径时自行添加 "bom_path": "hardware/bom.csv"
+    }
+
+
+def render_default_config() -> str:
+    return json.dumps(default_config(), ensure_ascii=False, indent=2) + "\n"
