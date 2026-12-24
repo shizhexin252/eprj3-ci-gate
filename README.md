@@ -23,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.2 已实现）
+## 功能（v0.3 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -36,7 +36,10 @@
 
 - 解析层处理 `.eprj3` 的多文档内嵌、实例+器件两层属性合并、
   ticket 日志去重与删除记录（见 [docs/format-notes.md](docs/format-notes.md)）。
-- 报告支持 Markdown（人读/PR 评论）与 JSON（机器读）。
+- 报告支持 Markdown（人读/PR 评论）、JSON（机器读）与 HTML
+  （单文件自包含，适合截图与 CI 产物，见
+  [examples/sample-report.html](examples/sample-report.html)）。
+- `init` 子命令一键生成默认配置文件（规则级别/豁免名单）。
 - 规则可通过 JSON 配置文件开关与调整级别（error/warning/off）。
 - **BOM 生成**：`bom` 子命令由原理图生成标准 BOM（CSV），按
   「器件值/名称 + 封装 + 嘉立创编号 + DNP」聚合，位号自然序排列。
@@ -56,6 +59,8 @@
 ```bash
 python -m eprj3_ci_gate <你的 .eprj3 工程目录>
 python -m eprj3_ci_gate <工程目录> --format json
+python -m eprj3_ci_gate <工程目录> --format html --output report.html
+python -m eprj3_ci_gate init gate-config.json   # 生成默认配置
 python -m eprj3_ci_gate <工程目录> --config gate-config.json --output report.md
 
 # 生成标准 BOM 并提交到仓库，之后每次检查自动校验它是否过期
@@ -109,13 +114,17 @@ python -m unittest discover -s tests -v
 | Markdown/JSON 报告与退出码 | CLI 两种格式均可输出 | ✅ v0.1 |
 | GitHub Action 模板 | examples/github-action 模板 + 本仓库 CI | ✅ v0.1 |
 | BOM 生成与过期校验 | case-pass 带 bom.csv 通过、case-bom-stale 报红 | ✅ v0.2 |
+| HTML 报告与 init 默认配置 | --format html 单文件报告、init 生成可用配置 | ✅ v0.3 |
+| 真实工程走查 | 官方 H610 样本 1060 位号走查文档 | ✅ v0.3 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
 
 - v0.1：解析层 + 5 条规则 + CLI + 报告 + Action 模板 + 3 案例。
-- v0.2（当前）：BOM 生成与过期校验（`bom_stale` 规则）、第 4 个案例。
-- 提交前：演示视频、README 案例截图、真实工程走查。
+- v0.2：BOM 生成与过期校验（`bom_stale` 规则）、第 4 个案例。
+- v0.3（当前）：HTML 报告、`init` 默认配置、真实工程走查
+  （[docs/real-project-walkthrough.md](docs/real-project-walkthrough.md)）。
+- 提交前：演示视频。
 
 ## 限制说明
 
