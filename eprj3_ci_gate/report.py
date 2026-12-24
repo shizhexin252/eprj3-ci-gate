@@ -6,11 +6,14 @@ import json
 from .rules import RULE_TITLES
 
 
-def render_json(result) -> str:
-    return json.dumps(result.to_dict(), ensure_ascii=False, indent=2)
+def render_json(result, explanation=None) -> str:
+    data = result.to_dict()
+    if explanation:
+        data["ai_explanation"] = explanation
+    return json.dumps(data, ensure_ascii=False, indent=2)
 
 
-def render_markdown(result) -> str:
+def render_markdown(result, explanation=None) -> str:
     stats = result.stats
     lines = [
         f"# eprj3 CI 门禁报告：{result.project_name}",
@@ -34,18 +37,60 @@ def render_markdown(result) -> str:
     lines.append("")
     if not result.issues:
         lines.append("未发现问题。")
-        return "\n".join(lines) + "\n"
-    lines += ["| 级别 | 规则 | 位号 | 说明 |", "|---|---|---|---|"]
-    for issue in result.issues:
-        level = "❌ 错误" if issue.level == "error" else "⚠️ 警告"
-        title = RULE_TITLES.get(issue.rule, issue.rule)
-        lines.append(
-            f"| {level} | {title} | {issue.designator} | {issue.message} |"
-        )
+    else:
+        lines += ["| 级别 | 规则 | 位号 | 说明 |", "|---|---|---|---|"]
+        for issue in result.issues:
+            level = "❌ 错误" if issue.level == "error" else "⚠️ 警告"
+            title = RULE_TITLES.get(issue.rule, issue.rule)
+            lines.append(
+                f"| {level} | {title} | {issue.designator} | {issue.message} |"
+            )
+    if explanation:
+        lines += ["", "## AI 修复建议", "", explanation.strip()]
     return "\n".join(lines) + "\n"
 
 
-def render_html(result) -> str:
+def _md_to_html(text) -> str:
+    """极简 Markdown 转 HTML（标题/列表/粗体/段落），先转义再转换，
+    模型输出里的 HTML 一律按纯文本处理。"""
+    import html as _html
+    import re
+
+    def inline(s):
+        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+
+    out, in_list = [], False
+    for raw in text.strip().splitlines():
+        line = _html.escape(raw.strip())
+        if not line:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            continue
+        heading = re.match(r"^(#{1,4})\s+(.*)$", line)
+        item = re.match(r"^(?:[-*]|\d+[.、)])\s+(.*)$", line)
+        if heading:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            level = min(len(heading.group(1)) + 1, 4)
+            out.append(f"<h{level}>{inline(heading.group(2))}</h{level}>")
+        elif item:
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{inline(item.group(1))}</li>")
+        else:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f"<p>{inline(line)}</p>")
+    if in_list:
+        out.append("</ul>")
+    return "\n".join(out)
+
+
+def render_html(result, explanation=None) -> str:
     """单文件自包含 HTML 报告：内嵌 CSS、无外部资源，
     适合浏览器打开、截图或作为 CI 产物（artifact）保存。"""
     import collections
@@ -77,6 +122,9 @@ def render_html(result) -> str:
     elif stats.get("bom_rows") is not None:
         bom_line = "<li>BOM：工程可生成 {} 行（未发现已提交 bom.csv，"
         bom_line += "跳过过期校验）</li>".format(stats.get("bom_rows", 0))
+    explain_block = ""
+    if explanation:
+        explain_block = "<h2>AI 修复建议</h2>\n" + _md_to_html(explanation)
     dnp_line = ""
     if result.dnp_designators:
         dnp_line = "<li>DNP（不装配）位号（{} 个）：{}</li>".format(
@@ -120,6 +168,7 @@ footer{{color:#656d76;font-size:.85rem;margin-top:2rem}}
 <h2>问题清单</h2>
 <table><tr><th>级别</th><th>规则</th><th>位号</th><th>说明</th></tr>
 {issue_rows}</table>
+{explain_block}
 <footer>由 eprj3-ci-gate 生成 · 离线检查，不修改工程文件</footer>
 </body>
 </html>
@@ -134,4 +183,5 @@ footer{{color:#656d76;font-size:.85rem;margin-top:2rem}}
         pcb_des=stats.get("pcb_designators", 0),
         bom_line=bom_line, dnp_line=dnp_line,
         rule_rows=rule_rows, issue_rows=issue_rows,
+        explain_block=explain_block,
     )
