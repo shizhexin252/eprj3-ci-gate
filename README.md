@@ -23,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.3 已实现）
+## 功能（v0.4 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -47,10 +47,13 @@
   配置 `bom_path` 指定），自动与工程比对，差异逐条报红；
   没有 BOM 文件则跳过。比对容忍 CRLF、末尾空行与列序不同。
 - 附 GitHub Action 模板，push/PR 时自动门禁。
+- **可选 AI 解释层**（v0.4，默认关闭）：`explain` 子命令把检查
+  结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
+  不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
 
 ### 计划中（未实现）
 
-- 后续：PR 评论报告、可选的 AI 解释层（默认关闭，不接模型也能完整使用）。
+- 后续：PR 评论报告。
 
 ## 安装与运行
 
@@ -85,6 +88,53 @@ python -m eprj3_ci_gate <工程目录> --bom path/to/bom.csv   # 指定路径
 接入 GitHub CI：把 [examples/github-action/eprj3-ci.yml](examples/github-action/eprj3-ci.yml)
 复制到你仓库的 `.github/workflows/`，改好 `PROJECT_DIR` 即可。
 
+## AI 解释层（可选，默认关闭）
+
+检查报告只说「哪里错了」，AI 解释层补上「怎么改」：把工程概览、
+问题分组与明细组装成中文 prompt，调用 OpenAI 兼容的
+chat completions 接口，输出总评 + 按严重程度排序的修复方法 +
+优先级清单。只用标准库 urllib，零新依赖；**不配置 key 时不会
+联网，离线检查与之前版本完全一致**；检查无问题时不调用模型。
+
+```bash
+# 1) 先看将要发送的 prompt（无 key 可复现，不调用接口）
+python -m eprj3_ci_gate explain <工程目录> --dry-run
+
+# 2) 配置 key 后生成修复建议（默认天翼云 TeleAI / Xing4.0-29B-A4B）
+export EPRJ3_AI_API_KEY=<你的key>
+python -m eprj3_ci_gate explain <工程目录>
+python -m eprj3_ci_gate explain <工程目录> --output advice.md
+
+# 3) 或把建议并入检查报告（Markdown / HTML / JSON 均可）
+python -m eprj3_ci_gate <工程目录> --explain
+python -m eprj3_ci_gate <工程目录> --format html --explain --output report.html
+```
+
+配置（优先级：命令行 `--ai-model/--ai-base-url` > 环境变量 >
+配置文件 `ai` 段 > 内置默认）：
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `EPRJ3_AI_API_KEY` | （无） | API key，只走 Authorization 头，不进日志/报告 |
+| `EPRJ3_AI_BASE_URL` | `https://api-maas.teleai.com.cn/v1` | OpenAI 兼容端点 |
+| `EPRJ3_AI_MODEL` | `Xing4.0-29B-A4B` | 模型名 |
+
+换厂商只需改环境变量，例如 DeepSeek：
+`EPRJ3_AI_BASE_URL=https://api.deepseek.com/v1 EPRJ3_AI_MODEL=deepseek-chat`；
+通义千问兼容模式、本地 Ollama 等 OpenAI 兼容端点同理。
+配置文件也可写 `ai` 段（`base_url`/`model`/`timeout`/`max_tokens`；
+`api_key` 不建议写进会提交仓库的配置文件）。
+
+可复现记录：2026-12-24 用天翼云 TeleAI MaaS
+`Xing4.0-29B-A4B` 对 `examples/case-missing` 真实调用一次，
+输入 411 token、输出 352 token，完整输出见
+[examples/sample-explain.md](examples/sample-explain.md)。
+注：Xing 系列默认深度思考会把输出额度耗在思考过程上，
+TeleAI 端点默认发送 `chat_template_kwargs.enable_thinking=false`
+关思考（配置文件 `ai.disable_thinking` 可覆盖）；其他端点默认不发送。
+AI 调用失败（无 key/网络/接口错误）退出码为 2 并给出中文原因，
+不影响离线检查本身。
+
 ## 测试案例与预期结果
 
 `examples/` 下四个自造最小工程（详见 [examples/README.md](examples/README.md)）：
@@ -96,6 +146,8 @@ python -m eprj3_ci_gate <工程目录> --bom path/to/bom.csv   # 指定路径
 | case-missing | `python -m eprj3_ci_gate examples/case-missing` | ❌ X1 缺封装（错误）+ 缺编号警告，退出码 1 |
 | case-missing + 配置 | 同上加 `--config examples/case-missing/config.json` | ✅ 通过（警告 3），退出码 0 |
 | case-bom-stale | `python -m eprj3_ci_gate examples/case-bom-stale` | ❌ BOM 过期 3 条（增/删/改），退出码 1 |
+| AI 解释层 dry-run | `python -m eprj3_ci_gate explain examples/case-missing --dry-run` | 打印完整 prompt 不联网，退出码 1 |
+| AI 解释层真实调用 | 配 key 后 `python -m eprj3_ci_gate explain examples/case-missing` | 中文修复建议，见 examples/sample-explain.md |
 
 单元测试：
 
@@ -116,14 +168,17 @@ python -m unittest discover -s tests -v
 | BOM 生成与过期校验 | case-pass 带 bom.csv 通过、case-bom-stale 报红 | ✅ v0.2 |
 | HTML 报告与 init 默认配置 | --format html 单文件报告、init 生成可用配置 | ✅ v0.3 |
 | 真实工程走查 | 官方 H610 样本 1060 位号走查文档 | ✅ v0.3 |
+| AI 解释层（可选，默认关闭） | explain 子命令 + dry-run + TeleAI 真实调用记录 | ✅ v0.4 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
 
 - v0.1：解析层 + 5 条规则 + CLI + 报告 + Action 模板 + 3 案例。
 - v0.2：BOM 生成与过期校验（`bom_stale` 规则）、第 4 个案例。
-- v0.3（当前）：HTML 报告、`init` 默认配置、真实工程走查
+- v0.3：HTML 报告、`init` 默认配置、真实工程走查
   （[docs/real-project-walkthrough.md](docs/real-project-walkthrough.md)）。
+- v0.4（当前）：可选 AI 解释层（`explain` 子命令 / `--explain`，
+  默认关闭，OpenAI 兼容端点，TeleAI 真实调用记录）。
 - 提交前：演示视频。
 
 ## 限制说明
