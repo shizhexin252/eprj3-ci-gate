@@ -63,3 +63,29 @@
 - 单元测试增至 34 个（HTML 通过/失败/转义/CLI、init 生成与
   覆盖保护）；四案例退出码回归无变化（0/1/1/1，带配置 0）。
 - 下一步：演示视频（提交前）；可选 AI 解释层（默认关闭）。
+
+## 2026-12-24 · v0.4 可选 AI 解释层
+
+- 新增 `eprj3_ci_gate/explain.py` 与 `explain` 子命令：把检查结果
+  （工程概览+问题分组+明细，上限 100 条）组装成中文 prompt，
+  调用 OpenAI 兼容 chat completions，输出总评+按严重程度排序的
+  修复方法+优先级清单。只用标准库 urllib，零新依赖。
+- 默认关闭：不配置 `EPRJ3_AI_API_KEY` 时不联网，离线行为与
+  v0.3 完全一致；检查无问题时不调用模型。`--dry-run` 只打印
+  prompt，无 key 可复现。`check --explain` 可把建议并入
+  Markdown/HTML/JSON 报告（HTML 含极简 Markdown 渲染+转义）。
+- 配置：环境变量 EPRJ3_AI_API_KEY/BASE_URL/MODEL，或配置文件
+  `ai` 段；默认天翼云 TeleAI MaaS + Xing4.0-29B-A4B，
+  换 DeepSeek/通义等只改环境变量。key 只走 Authorization 头，
+  不进日志/报告；无 key/网络/接口错误中文报错、退出码 2。
+- 实测发现 Xing 系列默认深度思考会把输出额度耗在思考过程上
+  （1500 token 截断）；TeleAI 端点默认发送
+  `chat_template_kwargs.enable_thinking=false` 关思考，
+  其他端点不发送（`ai.disable_thinking` 可覆盖）。
+- 真实验证：2026-12-24 TeleAI Xing4.0-29B-A4B 对
+  case-missing 调用成功（输入 411、输出 352、合计 763 token），
+  输出存 `examples/sample-explain.md` 作可复现记录（无 key）。
+- 单元测试增至 53 个（prompt 组装、mock 成功/HTTP 错误/网络错误/
+  坏 JSON/空内容、无 key 退出码 2、dry-run、报告并入、关思考
+  参数）；四案例退出码回归无变化。
+- 下一步：演示视频（提交前录制），然后正式提交。
