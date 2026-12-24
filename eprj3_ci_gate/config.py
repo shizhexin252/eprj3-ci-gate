@@ -5,8 +5,12 @@
   "rules": {"missing_supplier_part": "off", "missing_footprint": "warning"},
   "supplier_part_exempt": ["CPU1"],
   "supplier_part_exempt_prefixes": ["MH", "TP"],
-  "bom_path": "hardware/bom.csv"
+  "bom_path": "hardware/bom.csv",
+  "ai": {"base_url": "https://api-maas.teleai.com.cn/v1",
+         "model": "Xing4.0-29B-A4B"}
 }
+AI 段可选（explain 子命令用）；api_key 建议走环境变量
+EPRJ3_AI_API_KEY，不要把 key 提交进仓库。
 """
 from __future__ import annotations
 
@@ -49,6 +53,19 @@ def load_config(path):
     bom_path = config.get("bom_path")
     if bom_path is not None and not isinstance(bom_path, str):
         raise ParseError("配置 bom_path 必须是字符串路径")
+    ai = config.get("ai")
+    if ai is not None:
+        if not isinstance(ai, dict):
+            raise ParseError("配置 ai 必须是对象")
+        for key in ("api_key", "base_url", "model"):
+            if key in ai and not isinstance(ai[key], str):
+                raise ParseError(f"配置 ai.{key} 必须是字符串")
+        for key in ("timeout", "max_tokens"):
+            if key in ai and not isinstance(ai[key], int):
+                raise ParseError(f"配置 ai.{key} 必须是整数")
+        if "disable_thinking" in ai and not isinstance(
+                ai["disable_thinking"], bool):
+            raise ParseError("配置 ai.disable_thinking 必须是布尔值")
     return config
 
 
