@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eprj3 CI 门禁报告：case-mismatch</title>
+<style>
+body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+margin:2rem auto;max-width:960px;padding:0 1rem;color:#1f2328}
+.banner{border-radius:8px;padding:1rem 1.25rem;font-size:1.25rem;
+font-weight:600}
+.pass{background:#dafbe1;border:1px solid #2da44e}
+.fail{background:#ffebe9;border:1px solid #cf222e}
+table{border-collapse:collapse;width:100%;margin:1rem 0}
+th,td{border:1px solid #d0d7de;padding:.45rem .6rem;text-align:left;
+font-size:.92rem}
+th{background:#f6f8fa}
+tr.error td:first-child{color:#cf222e;font-weight:600}
+tr.warning td:first-child{color:#9a6700;font-weight:600}
+code{background:#eff1f3;padding:.1rem .3rem;border-radius:4px}
+footer{color:#656d76;font-size:.85rem;margin-top:2rem}
+</style>
+</head>
+<body>
+<h1>eprj3 CI 门禁报告：case-mismatch</h1>
+<div class="banner fail">❌ 未通过（错误 2，警告 0）</div>
+<h2>工程概览</h2>
+<ul>
+<li>原理图：1 页，3 个位号</li>
+<li>PCB：1 个文件，3 个位号</li>
+<li>BOM：工程可生成 {} 行（未发现已提交 bom.csv，跳过过期校验）</li>
+
+</ul>
+<h2>规则分组</h2>
+<table><tr><th>规则</th><th>标识</th><th>问题数</th></tr><tr><td>原理图与 PCB 位号不一致</td><td><code>sch_pcb_mismatch</code></td><td>2</td></tr></table>
+<h2>问题清单</h2>
+<table><tr><th>级别</th><th>规则</th><th>位号</th><th>说明</th></tr>
+<tr class="error"><td>❌ 错误</td><td>原理图与 PCB 位号不一致</td><td>R2</td><td>原理图中有此位号，但 PCB 中没有（改了原理图未同步 PCB？）</td></tr><tr class="error"><td>❌ 错误</td><td>原理图与 PCB 位号不一致</td><td>R3</td><td>PCB 中有此位号，但原理图中没有</td></tr></table>
+<footer>由 eprj3-ci-gate 生成 · 离线检查，不修改工程文件</footer>
+</body>
+</html>
