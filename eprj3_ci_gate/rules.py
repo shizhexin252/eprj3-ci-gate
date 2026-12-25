@@ -146,12 +146,14 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
                  "无法做一致性检查；单侧工程请设 "
                  "require_both_sides=false")
 
-    # 规则 1：原理图 ↔ PCB 位号双向差异（豁免 Convert to PCB=no）
+    # 规则 1：原理图 ↔ PCB 位号双向差异（豁免 Convert to PCB=no）。
+    # 豁免按全部单元判定：多单元器件每个单元都标 no 才整位号
+    # 豁免，任一单元需要转 PCB 就正常检查（v0.6 修复 any() 漏报）。
     if sch and pcb:
         convert_no = set()
         for des, comps in sch.items():
-            if any(_is_no(a.get("Convert to PCB"))
-                   for a in _merged_list(project, comps)):
+            if comps and all(_is_no(a.get("Convert to PCB"))
+                             for a in _merged_list(project, comps)):
                 convert_no.add(des)
         for des in sorted(set(sch) - set(pcb) - convert_no):
             emit("sch_pcb_mismatch", des,
@@ -165,15 +167,22 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
     # 单元共用位号。H610 真实样本中这类实例同 Device、带
     # "Multi-Part Group" 属性（值可为空），且 partId 带 ".N"
     # 单元后缀（如 C_ADL_S_CPU_EXT_7.3）。判定：同 Device 且
-    # （全部带 Multi-Part Group 属性，或 partId 同前缀不同
-    # ".N" 后缀）才放行；两个独立实例即使同 Device、同
-    # partId 也报错。PCB 侧一个位号只应有一个封装实例，
-    # 多实例一律报错。局限：若 EDA 导出丢失 Multi-Part Group
-    # 且 partId 无单元后缀，多单元器件会被误报，可将本规则
-    # 降为 warning。
+    # （全部带 Multi-Part Group 属性、非空组值一致、partId
+    # 不重复，或 partId 同前缀不同 ".N" 后缀）才放行；两个
+    # 独立实例即使同 Device、同 partId 也报错，不同组误用
+    # 同位号也报错（v0.6 补组值核对；组值全空或仅一个非空
+    # 视为未提供组信息，不误报，兼容 H610 空值）。PCB 侧
+    # 一个位号只应有一个封装实例，多实例一律报错。局限：
+    # 若 EDA 导出丢失 Multi-Part Group 且 partId 无单元
+    # 后缀，多单元器件会被误报，可将本规则降为 warning。
     def _is_multi_part(comps):
-        if all("Multi-Part Group" in project.merged_attrs(c)
-               for c in comps):
+        attrs_list = _merged_list(project, comps)
+        if all("Multi-Part Group" in a for a in attrs_list):
+            groups = {str(a.get("Multi-Part Group", "") or "").strip()
+                      for a in attrs_list}
+            groups.discard("")
+            if len(groups) > 1:
+                return False
             return len({c.part_id for c in comps}) == len(comps)
         bases, suffixes = set(), set()
         for c in comps:
