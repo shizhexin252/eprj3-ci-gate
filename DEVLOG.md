@@ -107,3 +107,21 @@
   .github/workflows/tests.yml（Python 3.10/3.12 矩阵）。
 - 单元测试增至 67 个（新增 test_v05_hardening.py 14 个反例）；
   四案例退出码回归无变化，H610 样本复跑无回归。
+
+## 2026-12-25 · v0.6 属性来源隔离（审查问题修复）
+
+- DEVICE 默认属性按来源分开保存（sch_devices/pcb_devices），
+  merged_attrs 只读器件所在侧，BOM 以原理图为准；旧 devices
+  字段保留为原理图侧别名。PCB 侧属性不再掩盖原理图缺封装
+  或 BOM 变更。
+- Convert to PCB=no 豁免改全部单元判定（any 改 all）；
+  多单元判定核对 Multi-Part Group 非空组值一致（全空或仅
+  一个非空不误报，兼容 H610 空值），不同组同位号报错。
+- 严格解析补 header 结构校验：header 非对象或 type 非空
+  字符串不合规时走文件+行号、退出码 2 路径，不再抛
+  AttributeError。
+- CI 工作流示例改精确断言退出码 1，矩阵补 Python 3.9；
+  CI 模板 clone 固定 tag 更新为 v0.6.0。
+- 单元测试增至 78 个（新增 test_v06_hardening.py 11 个反例）；
+  四案例退出码回归无变化，H610 样本复跑无回归
+  （1060/1060 位号、64 警告、27 DNP、BOM 175 行）。
