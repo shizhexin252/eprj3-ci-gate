@@ -23,16 +23,18 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.4 已实现）
+## 功能（v0.5 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
 | `sch_pcb_mismatch` | 错误 | 原理图 ↔ PCB 位号双向差异（豁免 Convert to PCB=no） |
-| `duplicate_designator` | 错误 | 同位号被不同器件共用（多部件器件同 Device 合法） |
+| `duplicate_designator` | 错误 | 同位号被独立实例共用（同 Device 也报；多单元器件带 Multi-Part Group 或 partId 单元后缀合法） |
 | `missing_footprint` | 错误 | 合并器件层属性后 Footprint 为空 |
 | `missing_supplier_part` | 警告 | Supplier Part 不是嘉立创 C 编号（可配置豁免名单/前缀） |
 | `dnp_mismatch` | 警告 | DNP 不装配标记两侧不一致；报告列出全部 DNP 位号 |
 | `bom_stale` | 错误 | 已提交 BOM 与工程不一致（位号新增/删除、值/封装/编号/DNP 变更、数量不符） |
+| `missing_side` | 错误 | 整侧图纸缺失（`require_both_sides` 默认开，单侧工程可关） |
+| `bom_required` | 错误 | `require_bom` 启用后 BOM 文件缺失（默认关，CI 模板启用） |
 
 - 解析层处理 `.eprj3` 的多文档内嵌、实例+器件两层属性合并、
   ticket 日志去重与删除记录（见 [docs/format-notes.md](docs/format-notes.md)）。
@@ -46,7 +48,12 @@
 - **BOM 过期校验**：检查时若工程目录有 `bom.csv`（或 `--bom` /
   配置 `bom_path` 指定），自动与工程比对，差异逐条报红；
   没有 BOM 文件则跳过。比对容忍 CRLF、末尾空行与列序不同。
-- 附 GitHub Action 模板，push/PR 时自动门禁。
+- 附 GitHub Action 模板，push/PR 时自动门禁；触发路径覆盖
+  子目录工程与配置文件，工具版本固定 tag 不随上游漂移。
+- **严格解析**（v0.5）：源文件有格式错误记录行时默认退出码 2
+  并报告文件与行号，避免坏行恰是器件记录时假通过；旧工程可
+  `--allow-skipped-lines` 放宽。整侧图纸缺失默认红灯
+  （`require_both_sides`），删 BOM 绕过需 `require_bom` 拦截。
 - **可选 AI 解释层**（v0.4，默认关闭）：`explain` 子命令把检查
   结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
   不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
@@ -81,12 +88,19 @@ python -m eprj3_ci_gate <工程目录> --bom path/to/bom.csv   # 指定路径
   "rules": {"missing_supplier_part": "off", "missing_footprint": "warning"},
   "supplier_part_exempt": ["CPU1"],
   "supplier_part_exempt_prefixes": ["MH", "TP"],
-  "bom_path": "hardware/bom.csv"
+  "bom_path": "hardware/bom.csv",
+  "require_both_sides": true,
+  "require_bom": false,
+  "allow_skipped_lines": false
 }
 ```
 
 接入 GitHub CI：把 [examples/github-action/eprj3-ci.yml](examples/github-action/eprj3-ci.yml)
 复制到你仓库的 `.github/workflows/`，改好 `PROJECT_DIR` 即可。
+模板默认带 `--require-bom` 并固定工具版本 tag；单侧工程加
+`--no-require-both-sides`，还没纳入 BOM 管理的去掉 `--require-bom`。
+本仓库自身 CI 见 `.github/workflows/tests.yml`（单元测试矩阵 +
+示例退出码回归）。
 
 ## AI 解释层（可选，默认关闭）
 
@@ -169,6 +183,7 @@ python -m unittest discover -s tests -v
 | HTML 报告与 init 默认配置 | --format html 单文件报告、init 生成可用配置 | ✅ v0.3 |
 | 真实工程走查 | 官方 H610 样本 1060 位号走查文档 | ✅ v0.3 |
 | AI 解释层（可选，默认关闭） | explain 子命令 + dry-run + TeleAI 真实调用记录 | ✅ v0.4 |
+| 门禁防绕过（坏行/整侧缺失/删 BOM/重复位号/DNP） | tests/test_v05_hardening.py 反例测试 | ✅ v0.5 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
@@ -177,8 +192,11 @@ python -m unittest discover -s tests -v
 - v0.2：BOM 生成与过期校验（`bom_stale` 规则）、第 4 个案例。
 - v0.3：HTML 报告、`init` 默认配置、真实工程走查
   （[docs/real-project-walkthrough.md](docs/real-project-walkthrough.md)）。
-- v0.4（当前）：可选 AI 解释层（`explain` 子命令 / `--explain`，
+- v0.4：可选 AI 解释层（`explain` 子命令 / `--explain`，
   默认关闭，OpenAI 兼容端点，TeleAI 真实调用记录）。
+- v0.5（当前）：门禁防绕过——严格解析、整侧缺失与删 BOM
+  拦截、重复位号同 Device 漏检修复、DNP 逐位号可比性、
+  CI 模板子目录触发与版本固定、本仓库测试工作流。
 - 提交前：演示视频。
 
 ## 限制说明
@@ -190,8 +208,12 @@ python -m unittest discover -s tests -v
   `Footprint` 的 UUID（如实输出，不编造名称）。官方大样本
   1060 个位号中 1004 个有封装名、56 个回退 UUID（多为 CPU、
   连接器、安装孔等结构件）。
-- PCB 侧常不带 Add into BOM 属性，此时 DNP 只列清单不做双向比较，
-  避免误报。
+- DNP 逐位号比较：PCB 侧器件提供了 Add into BOM 属性才比对
+  （明确标 yes 与原理图 no 不一致会报）；PCB 完全无此属性的
+  位号跳过，避免误报。
+- 重复位号多单元判定依赖 Multi-Part Group 属性或 partId
+  ".N" 单元后缀；导出丢失两者时多单元器件可能误报，
+  可将 duplicate_designator 降为 warning。
 
 ## 许可证
 
