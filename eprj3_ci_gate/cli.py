@@ -55,7 +55,31 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--ai-base-url",
         help="AI 接口 base_url（覆盖 EPRJ3_AI_BASE_URL，OpenAI 兼容）")
+    parser.add_argument(
+        "--require-bom", action=argparse.BooleanOptionalAction,
+        default=None,
+        help="要求 BOM 文件必须存在（覆盖配置 require_bom）")
+    parser.add_argument(
+        "--require-both-sides", action=argparse.BooleanOptionalAction,
+        default=None,
+        help="要求原理图与 PCB 两侧都存在（默认开，"
+             "--no-require-both-sides 放宽单侧工程）")
+    parser.add_argument(
+        "--allow-skipped-lines", action=argparse.BooleanOptionalAction,
+        default=None,
+        help="放宽格式错误记录行（默认严格，坏行退出码 2）")
     return parser
+
+
+def _apply_gate_flags(config, args):
+    """CLI 门禁开关覆盖配置（None 表示未指定）。"""
+    config = dict(config)
+    for key in ("require_bom", "require_both_sides",
+                "allow_skipped_lines"):
+        value = getattr(args, key, None)
+        if value is not None:
+            config[key] = value
+    return config
 
 
 def build_bom_arg_parser() -> argparse.ArgumentParser:
@@ -68,6 +92,9 @@ def build_bom_arg_parser() -> argparse.ArgumentParser:
         "-o", "--output",
         help="BOM 写到文件（如 工程目录/bom.csv）；缺省输出到标准输出",
     )
+    parser.add_argument(
+        "--allow-skipped-lines", action="store_true",
+        help="放宽格式错误记录行（默认严格，坏行退出码 2）")
     return parser
 
 
@@ -87,8 +114,10 @@ def _write_output(text, path, what="报告") -> bool:
 def _run_check(argv) -> int:
     args = build_arg_parser().parse_args(argv)
     try:
-        config = load_config(args.config)
-        project = load_project(args.project)
+        config = _apply_gate_flags(load_config(args.config), args)
+        project = load_project(
+            args.project,
+            allow_skipped_lines=config.get("allow_skipped_lines", False))
         result = run_checks(project, config, bom_path=args.bom)
     except ParseError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -129,10 +158,21 @@ def _run_explain(argv) -> int:
         "--ai-base-url",
         help="AI 接口 base_url（覆盖 EPRJ3_AI_BASE_URL，OpenAI 兼容）")
     parser.add_argument("--output", help="把建议写到文件而不是标准输出")
+    parser.add_argument(
+        "--require-bom", action=argparse.BooleanOptionalAction,
+        default=None, help="要求 BOM 文件必须存在")
+    parser.add_argument(
+        "--require-both-sides", action=argparse.BooleanOptionalAction,
+        default=None, help="要求原理图与 PCB 两侧都存在（默认开）")
+    parser.add_argument(
+        "--allow-skipped-lines", action=argparse.BooleanOptionalAction,
+        default=None, help="放宽格式错误记录行（默认严格）")
     args = parser.parse_args(argv)
     try:
-        config = load_config(args.config)
-        project = load_project(args.project)
+        config = _apply_gate_flags(load_config(args.config), args)
+        project = load_project(
+            args.project,
+            allow_skipped_lines=config.get("allow_skipped_lines", False))
         result = run_checks(project, config, bom_path=args.bom)
     except ParseError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -161,7 +201,8 @@ def _run_explain(argv) -> int:
 def _run_bom(argv) -> int:
     args = build_bom_arg_parser().parse_args(argv)
     try:
-        project = load_project(args.project)
+        project = load_project(
+            args.project, allow_skipped_lines=args.allow_skipped_lines)
     except ParseError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
