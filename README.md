@@ -23,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.5 已实现）
+## 功能（v0.6 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -50,10 +50,16 @@
   没有 BOM 文件则跳过。比对容忍 CRLF、末尾空行与列序不同。
 - 附 GitHub Action 模板，push/PR 时自动门禁；触发路径覆盖
   子目录工程与配置文件，工具版本固定 tag 不随上游漂移。
-- **严格解析**（v0.5）：源文件有格式错误记录行时默认退出码 2
-  并报告文件与行号，避免坏行恰是器件记录时假通过；旧工程可
-  `--allow-skipped-lines` 放宽。整侧图纸缺失默认红灯
-  （`require_both_sides`），删 BOM 绕过需 `require_bom` 拦截。
+- **严格解析**（v0.5，v0.6 补 header 结构校验）：源文件有格式
+  错误记录行（含 `[]||{}|` 这类 header 非对象的合法 JSON 行）
+  时默认退出码 2 并报告文件与行号，避免坏行恰是器件记录时
+  假通过；旧工程可 `--allow-skipped-lines` 放宽。整侧图纸
+  缺失默认红灯（`require_both_sides`），删 BOM 绕过需
+  `require_bom` 拦截。
+- **属性按来源隔离**（v0.6）：原理图/PCB 两侧 DEVICE 默认属性
+  分开保存，规则各读本侧、BOM 以原理图为准，PCB 侧属性不再
+  覆盖原理图侧掩盖缺封装或 BOM 变更。Convert to PCB=no 豁免
+  需全部单元都标记；多单元判定核对 Multi-Part Group 组值。
 - **可选 AI 解释层**（v0.4，默认关闭）：`explain` 子命令把检查
   结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
   不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
@@ -184,6 +190,7 @@ python -m unittest discover -s tests -v
 | 真实工程走查 | 官方 H610 样本 1060 位号走查文档 | ✅ v0.3 |
 | AI 解释层（可选，默认关闭） | explain 子命令 + dry-run + TeleAI 真实调用记录 | ✅ v0.4 |
 | 门禁防绕过（坏行/整侧缺失/删 BOM/重复位号/DNP） | tests/test_v05_hardening.py 反例测试 | ✅ v0.5 |
+| 属性来源隔离/豁免与组值判定/header 校验 | tests/test_v06_hardening.py 反例测试 | ✅ v0.6 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
@@ -194,9 +201,12 @@ python -m unittest discover -s tests -v
   （[docs/real-project-walkthrough.md](docs/real-project-walkthrough.md)）。
 - v0.4：可选 AI 解释层（`explain` 子命令 / `--explain`，
   默认关闭，OpenAI 兼容端点，TeleAI 真实调用记录）。
-- v0.5（当前）：门禁防绕过——严格解析、整侧缺失与删 BOM
+- v0.5：门禁防绕过——严格解析、整侧缺失与删 BOM
   拦截、重复位号同 Device 漏检修复、DNP 逐位号可比性、
   CI 模板子目录触发与版本固定、本仓库测试工作流。
+- v0.6（当前）：DEVICE 属性按来源隔离、Convert to PCB 豁免
+  改全部单元判定、多单元组值核对、header 结构校验、
+  CI 精确断言退出码并补测 Python 3.9。
 - 提交前：演示视频。
 
 ## 限制说明
