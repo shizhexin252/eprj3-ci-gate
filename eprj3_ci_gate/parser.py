@@ -55,15 +55,36 @@ class Project:
     name: str = ""
     sch_components: list = field(default_factory=list)
     pcb_components: list = field(default_factory=list)
-    devices: dict = field(default_factory=dict)  # uuid -> META.attributes (+_title)
+    # DEVICE 默认属性按来源分开保存（uuid -> META.attributes +_title）。
+    # 两侧内嵌属性可能已不一致，合并成一份会让 PCB 侧覆盖原理图侧，
+    # 掩盖原理图缺封装 / BOM 变更（v0.6 修复）。
+    sch_devices: dict = field(default_factory=dict)
+    pcb_devices: dict = field(default_factory=dict)
     sch_files: list = field(default_factory=list)
     pcb_files: list = field(default_factory=list)
     skipped_lines: int = 0
     skipped_details: list = field(default_factory=list)  # [(文件, 行号)]
 
+    @property
+    def devices(self) -> dict:
+        """兼容旧字段：指向原理图侧 DEVICE 属性（BOM 以原理图为准）。"""
+        return self.sch_devices
+
+    @devices.setter
+    def devices(self, value: dict) -> None:
+        self.sch_devices = value
+
     def merged_attrs(self, comp: Component) -> dict:
-        """实例属性覆盖 DEVICE 文档默认属性（实例空值不覆盖）。"""
-        dev = self.devices.get(str(comp.attrs.get("Device", "") or ""), {})
+        """实例属性覆盖本侧 DEVICE 默认属性（实例空值不覆盖）。
+
+        只读器件所在侧（sch/pcb）的 DEVICE 文档，不跨侧借用：
+        原理图器件的封装等属性以原理图内嵌库为准，PCB 侧同 UUID
+        的属性不同也不能替它补齐。BOM 由原理图组件生成，
+        因此 BOM 字段天然以原理图为准。
+        """
+        side_devices = (self.pcb_devices if comp.source == "pcb"
+                        else self.sch_devices)
+        dev = side_devices.get(str(comp.attrs.get("Device", "") or ""), {})
         merged = dict(dev)
         merged.update(
             {k: v for k, v in comp.attrs.items() if v not in ("", None)}
@@ -84,6 +105,13 @@ def _parse_line(line: str):
     try:
         header = json.loads(head)
     except json.JSONDecodeError:
+        return None
+    # header 必须是对象且含非空字符串 type。[]||{}| 这类合法 JSON
+    # 行若不验证，后续 header.get 会抛未捕获 AttributeError，
+    # 绕过严格解析的文件+行号报告与退出码 2（v0.6 修复）。
+    if not isinstance(header, dict):
+        return None
+    if not isinstance(header.get("type"), str) or not header["type"].strip():
         return None
     if body_text in ("", '""'):
         return header, None  # 删除记录
@@ -268,5 +296,6 @@ def load_project(path: str, allow_skipped_lines: bool = False) -> Project:
     pcb_comps, pcb_devices = _extract(pcb_records, {"PCB"}, "pcb")
     project.sch_components = sch_comps
     project.pcb_components = pcb_comps
-    project.devices = {**sch_devices, **pcb_devices}
+    project.sch_devices = sch_devices
+    project.pcb_devices = pcb_devices
     return project
