@@ -10,7 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.12"]
+        # 3.9 为 pyproject.toml 宣称的最低版本，一并实测
+        python-version: ["3.9", "3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,9 +19,22 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: 运行单元测试
         run: python -m unittest discover -s tests -v
-      - name: 示例案例退出码回归
+      - name: 示例案例退出码回归（精确断言）
+        # 精确断言退出码：规则拦截应为 1，若退化为解析失败（2）
+        # 必须让 CI 红灯，不能只断言非零。
         run: |
-          python -m eprj3_ci_gate examples/case-pass
-          ! python -m eprj3_ci_gate examples/case-mismatch
-          ! python -m eprj3_ci_gate examples/case-missing
-          ! python -m eprj3_ci_gate examples/case-bom-stale
+          check() {
+            expected="$1"; shift
+            set +e
+            python -m eprj3_ci_gate "$@"
+            code=$?
+            set -e
+            if [ "$code" -ne "$expected" ]; then
+              echo "退出码断言失败: $* 期望 $expected 实际 $code"
+              exit 1
+            fi
+          }
+          check 0 examples/case-pass
+          check 1 examples/case-mismatch
+          check 1 examples/case-missing
+          check 1 examples/case-bom-stale
