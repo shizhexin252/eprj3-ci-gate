@@ -29,7 +29,7 @@ env:
   PROJECT_DIR: . # ← 改成你的 .eprj3 工程目录，如 hardware/my-board
   # 固定工具版本，避免上游更新悄然改变门禁结果；
   # 升级时改这里的 tag（或完整 commit SHA）并先在 PR 里验证。
-  EPRJ3_CI_GATE_REF: v0.5.0
+  EPRJ3_CI_GATE_REF: v0.6.0
 
 jobs:
   eprj3-ci-gate:
