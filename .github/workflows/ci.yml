@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 单元测试
+        run: python -m unittest discover -s tests -v
+      - name: 案例 case-pass 应通过（退出码 0）
+        run: python -m eprj3_ci_gate examples/case-pass
+      - name: 案例 case-mismatch 应报红（精确退出码 1）
+        run: |
+          set +e; python -m eprj3_ci_gate examples/case-mismatch; code=$?; set -e
+          [ "$code" -eq 1 ] || { echo "期望退出码 1 实际 $code"; exit 1; }
+      - name: 案例 case-missing 带配置应通过（退出码 0）
+        run: python -m eprj3_ci_gate examples/case-missing --config examples/case-missing/config.json
+      - name: 案例 case-bom-stale 应报红（精确退出码 1）
+        run: |
+          set +e; python -m eprj3_ci_gate examples/case-bom-stale; code=$?; set -e
+          [ "$code" -eq 1 ] || { echo "期望退出码 1 实际 $code"; exit 1; }
+      - name: BOM 生成冒烟
+        run: python -m eprj3_ci_gate bom examples/case-pass
