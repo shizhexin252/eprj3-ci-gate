@@ -6,6 +6,9 @@
   "supplier_part_exempt": ["CPU1"],
   "supplier_part_exempt_prefixes": ["MH", "TP"],
   "bom_path": "hardware/bom.csv",
+  "require_both_sides": true,
+  "require_bom": false,
+  "allow_skipped_lines": false,
   "ai": {"base_url": "https://api-maas.teleai.com.cn/v1",
          "model": "Xing4.0-29B-A4B"}
 }
@@ -50,6 +53,10 @@ def load_config(path):
             isinstance(v, str) for v in value
         ):
             raise ParseError(f"配置 {key} 必须是字符串数组")
+    for key in ("require_both_sides", "require_bom",
+                "allow_skipped_lines"):
+        if key in config and not isinstance(config[key], bool):
+            raise ParseError(f"配置 {key} 必须是布尔值")
     bom_path = config.get("bom_path")
     if bom_path is not None and not isinstance(bom_path, str):
         raise ParseError("配置 bom_path 必须是字符串路径")
@@ -76,6 +83,9 @@ def default_config() -> dict:
         "rules": dict(DEFAULT_LEVELS),
         "supplier_part_exempt": [],
         "supplier_part_exempt_prefixes": ["MH", "TP"],
+        "require_both_sides": True,
+        "require_bom": False,
+        "allow_skipped_lines": False,
         # 不写 bom_path：默认用工程目录下 bom.csv，没有则跳过校验；
         # 需要指定路径时自行添加 "bom_path": "hardware/bom.csv"
     }
