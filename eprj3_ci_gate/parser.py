@@ -59,6 +59,7 @@ class Project:
     sch_files: list = field(default_factory=list)
     pcb_files: list = field(default_factory=list)
     skipped_lines: int = 0
+    skipped_details: list = field(default_factory=list)  # [(文件, 行号)]
 
     def merged_attrs(self, comp: Component) -> dict:
         """实例属性覆盖 DEVICE 文档默认属性（实例空值不覆盖）。"""
@@ -97,8 +98,9 @@ def _parse_line(line: str):
     return header, body
 
 
-def parse_source_file(path: str):
+def parse_source_file_detailed(path: str):
     """解析一个 .esch2/.epcb2 文件，返回去重后的 Record 列表与跳过行数。
+    坏行明细（文件/行号）见 parse_source_file_detailed。
 
     去重键为（文档身份, type, id），保留 ticket 最大者；ticket 最大者
     若是删除记录（空 body），该记录整体消失。
@@ -107,16 +109,18 @@ def parse_source_file(path: str):
     best: dict = {}
     order: list = []
     skipped = 0
+    skipped_details = []
     doc_type = ""
     doc_uuid = ""
     doc_seq = -1
     with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
+        for lineno, line in enumerate(fh, 1):
             if not line.strip():
                 continue
             parsed = _parse_line(line)
             if parsed is None:
                 skipped += 1
+                skipped_details.append((path, lineno))
                 continue
             header, body = parsed
             rtype = str(header.get("type", ""))
@@ -158,6 +162,11 @@ def parse_source_file(path: str):
                                        doc_uuid)
     records = [best[k] for k in order
                if best[k] is not None and best[k].body is not None]
+    return records, skipped, skipped_details
+
+
+def parse_source_file(path: str):
+    records, skipped, _details = parse_source_file_detailed(path)
     return records, skipped
 
 
@@ -200,8 +209,15 @@ def _extract(records_by_file, wanted_doc_types, source):
     return components, devices
 
 
-def load_project(path: str) -> Project:
-    """加载 .eprj3 工程目录。结构不完整时抛 ParseError。"""
+def load_project(path: str, allow_skipped_lines: bool = False) -> Project:
+    """加载 .eprj3 工程目录。结构不完整时抛 ParseError。
+
+    默认严格：任一源文件存在格式错误的记录行即抛 ParseError
+    （报告文件与行号，CLI 退出码 2），避免坏行恰是器件/属性
+    记录时检查假通过。旧工程迁移可传 allow_skipped_lines=True
+    或配置 allow_skipped_lines / CLI --allow-skipped-lines 放宽，
+    此时坏行计入 skipped_lines 并在报告统计中可见。
+    """
     if not os.path.isdir(path):
         raise ParseError(f"工程目录不存在或不是目录: {path}")
     sch_files = sorted(
@@ -228,13 +244,25 @@ def load_project(path: str) -> Project:
 
     sch_records, pcb_records = [], []
     for f in sch_files:
-        records, skipped = parse_source_file(f)
+        records, skipped, details = parse_source_file_detailed(f)
         project.skipped_lines += skipped
+        project.skipped_details.extend(details)
         sch_records.append((f, records))
     for f in pcb_files:
-        records, skipped = parse_source_file(f)
+        records, skipped, details = parse_source_file_detailed(f)
         project.skipped_lines += skipped
+        project.skipped_details.extend(details)
         pcb_records.append((f, records))
+    if project.skipped_details and not allow_skipped_lines:
+        shown = "、".join(
+            f"{os.path.basename(f)}:{n}"
+            for f, n in project.skipped_details[:10])
+        more = (f" 等共 {len(project.skipped_details)} 处"
+                if len(project.skipped_details) > 10 else "")
+        raise ParseError(
+            f"工程源文件存在 {len(project.skipped_details)} 行格式错误"
+            f"记录（{shown}{more}），已拒绝放行；确认无害后可用"
+            " --allow-skipped-lines 或配置 allow_skipped_lines 放宽")
 
     sch_comps, sch_devices = _extract(sch_records, {"SCH_PAGE"}, "sch")
     pcb_comps, pcb_devices = _extract(pcb_records, {"PCB"}, "pcb")
