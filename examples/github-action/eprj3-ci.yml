@@ -1,26 +1,35 @@
 # 把本文件复制到你自己仓库的 .github/workflows/eprj3-ci.yml，
 # 并把 PROJECT_DIR 改成你的 .eprj3 工程目录。
 # 每次 push / PR 自动检查原理图/PCB 一致性与 BOM 是否过期，不合格则 CI 红灯。
-# 工程目录下有 bom.csv 时自动校验；生成方式：
-#   python -m eprj3_ci_gate bom <工程目录> -o <工程目录>/bom.csv
+# 触发路径覆盖子目录工程（如 hardware/my-board/sch/**）与配置文件变更。
+# 模板默认启用 --require-bom：已纳入 BOM 管理的项目删掉 bom.csv
+# 也会红灯；还没纳入 BOM 管理的项目请去掉该参数。
+# 生成 BOM：python -m eprj3_ci_gate bom <工程目录> -o <工程目录>/bom.csv
 name: eprj3 CI 门禁
 
 on:
   push:
     paths:
-      - "**.eprj3"
-      - "sch/**"
-      - "pcb/**"
+      - "**/*.eprj3"
+      - "**/sch/**"
+      - "**/pcb/**"
       - "**/bom.csv"
+      - "**/gate-config.json"
+      - ".github/workflows/eprj3-ci.yml"
   pull_request:
     paths:
-      - "**.eprj3"
-      - "sch/**"
-      - "pcb/**"
+      - "**/*.eprj3"
+      - "**/sch/**"
+      - "**/pcb/**"
       - "**/bom.csv"
+      - "**/gate-config.json"
+      - ".github/workflows/eprj3-ci.yml"
 
 env:
   PROJECT_DIR: . # ← 改成你的 .eprj3 工程目录，如 hardware/my-board
+  # 固定工具版本，避免上游更新悄然改变门禁结果；
+  # 升级时改这里的 tag（或完整 commit SHA）并先在 PR 里验证。
+  EPRJ3_CI_GATE_REF: v0.5.0
 
 jobs:
   eprj3-ci-gate:
@@ -30,7 +39,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 获取 eprj3-ci-gate
-        run: git clone --depth 1 https://github.com/shizhexin252/eprj3-ci-gate.git /tmp/eprj3-ci-gate
+      - name: 获取 eprj3-ci-gate（固定版本）
+        run: |
+          git clone --depth 1 --branch "$EPRJ3_CI_GATE_REF" \
+            https://github.com/shizhexin252/eprj3-ci-gate.git \
+            /tmp/eprj3-ci-gate
       - name: 运行门禁检查
-        run: PYTHONPATH=/tmp/eprj3-ci-gate python3 -m eprj3_ci_gate "$GITHUB_WORKSPACE/$PROJECT_DIR"
+        run: |
+          PYTHONPATH=/tmp/eprj3-ci-gate python3 -m eprj3_ci_gate \
+            "$GITHUB_WORKSPACE/$PROJECT_DIR" --require-bom
