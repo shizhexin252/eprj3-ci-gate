@@ -23,6 +23,8 @@ DEFAULT_LEVELS = {
     "missing_supplier_part": "warning",
     "dnp_mismatch": "warning",
     "bom_stale": "error",
+    "missing_side": "error",
+    "bom_required": "error",
 }
 
 RULE_TITLES = {
@@ -32,6 +34,8 @@ RULE_TITLES = {
     "missing_supplier_part": "缺嘉立创编号",
     "dnp_mismatch": "DNP 不装配标记不一致",
     "bom_stale": "BOM 过期（与工程不一致）",
+    "missing_side": "整侧图纸缺失（原理图或 PCB）",
+    "bom_required": "已纳入 BOM 管理但 BOM 文件缺失",
 }
 
 
@@ -125,6 +129,23 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
         if level != "off":
             result.issues.append(Issue(rule, level, designator, message))
 
+    # 规则 0：整侧缺失。默认要求原理图与 PCB 两侧都存在
+    # （require_both_sides，默认 true）：误删整侧文件时位号
+    # 一致性无从比较，必须红灯而不是跳过。单侧工程（只画
+    # 原理图或只做 PCB）可在配置里设 require_both_sides=false，
+    # 或规则 missing_side 设为 warning/off。
+    if config.get("require_both_sides", True):
+        if not project.sch_files or not sch:
+            emit("missing_side", "-",
+                 "未找到原理图器件（sch/**/*.esch2 缺失或无位号），"
+                 "无法做一致性检查；单侧工程请设 "
+                 "require_both_sides=false")
+        if not project.pcb_files or not pcb:
+            emit("missing_side", "-",
+                 "未找到 PCB 器件（pcb/*.epcb2 缺失或无位号），"
+                 "无法做一致性检查；单侧工程请设 "
+                 "require_both_sides=false")
+
     # 规则 1：原理图 ↔ PCB 位号双向差异（豁免 Convert to PCB=no）
     if sch and pcb:
         convert_no = set()
@@ -139,7 +160,30 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
             emit("sch_pcb_mismatch", des,
                  "PCB 中有此位号，但原理图中没有")
 
-    # 规则 2：重复位号（同位号多实例须同 Device，多部件器件合法）
+    # 规则 2：重复位号。
+    # 合法复用只有多单元器件：原理图侧同一物理器件的多个符号
+    # 单元共用位号。H610 真实样本中这类实例同 Device、带
+    # "Multi-Part Group" 属性（值可为空），且 partId 带 ".N"
+    # 单元后缀（如 C_ADL_S_CPU_EXT_7.3）。判定：同 Device 且
+    # （全部带 Multi-Part Group 属性，或 partId 同前缀不同
+    # ".N" 后缀）才放行；两个独立实例即使同 Device、同
+    # partId 也报错。PCB 侧一个位号只应有一个封装实例，
+    # 多实例一律报错。局限：若 EDA 导出丢失 Multi-Part Group
+    # 且 partId 无单元后缀，多单元器件会被误报，可将本规则
+    # 降为 warning。
+    def _is_multi_part(comps):
+        if all("Multi-Part Group" in project.merged_attrs(c)
+               for c in comps):
+            return len({c.part_id for c in comps}) == len(comps)
+        bases, suffixes = set(), set()
+        for c in comps:
+            m = re.match(r"^(.+)\.(\d+)$", c.part_id or "")
+            if not m:
+                return False
+            bases.add(m.group(1))
+            suffixes.add(m.group(2))
+        return len(bases) == 1 and len(suffixes) == len(comps)
+
     for side_name, side in (("原理图", sch), ("PCB", pcb)):
         for des, comps in sorted(side.items()):
             if len(comps) < 2:
@@ -152,6 +196,15 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
             if len(device_ids) > 1:
                 emit("duplicate_designator", des,
                      f"{side_name}中位号 {des} 被 {len(comps)} 个不同器件共用")
+            elif side_name == "PCB":
+                emit("duplicate_designator", des,
+                     f"PCB 中位号 {des} 有 {len(comps)} 个封装实例，"
+                     "一个位号只应对应一个封装")
+            elif not _is_multi_part(comps):
+                emit("duplicate_designator", des,
+                     f"原理图中位号 {des} 被 {len(comps)} 个独立实例共用"
+                     "（同器件重复放置？多单元器件应带 "
+                     "Multi-Part Group 属性或 partId 单元后缀）")
 
     # 规则 3/4：缺封装 / 缺嘉立创编号（以原理图为准，无原理图时用 PCB）
     primary = sch if sch else pcb
@@ -182,10 +235,19 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
 
     sch_dnp, pcb_dnp = dnp_set(sch), dnp_set(pcb)
     result.dnp_designators = sorted(sch_dnp | pcb_dnp)
-    # PCB 侧常不带 Add into BOM 属性（官方样本即如此），仅当 PCB 侧
-    # 存在任一 DNP 标记时才做双向一致性比较，避免误报。
-    if pcb_dnp:
-        for des in sorted(sch_dnp ^ pcb_dnp):
+    # 逐位号判定可比性：PCB 侧该器件提供了 Add into BOM 属性
+    # （合并器件层后存在且非空）才比较——PCB 明确标 yes 而
+    # 原理图标 no 也要报；PCB 完全无此属性（部分导出如此）
+    # 则跳过该位号，避免误报。
+    def _pcb_dnp_comparable(des):
+        return any(
+            str(a.get("Add into BOM", "") or "").strip()
+            for a in _merged_list(project, pcb.get(des, [])))
+
+    for des in sorted(set(sch) & set(pcb)):
+        if not _pcb_dnp_comparable(des):
+            continue
+        if (des in sch_dnp) != (des in pcb_dnp):
             where = "原理图" if des in sch_dnp else "PCB"
             emit("dnp_mismatch", des,
                  f"DNP（不装配）标记仅出现在{where}侧，两侧不一致")
@@ -212,7 +274,12 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
                 emit("bom_stale", des, message)
     elif explicit_bom:
         raise ParseError(f"指定的 BOM 文件不存在: {explicit_bom}")
-    # 默认 bom.csv 不存在：跳过，不报错
+    elif config.get("require_bom", False):
+        # 已纳入 BOM 管理的项目删掉 bom.csv 不能绕过门禁
+        emit("bom_required", "-",
+             f"require_bom 已启用但 BOM 文件不存在: {resolved_bom}，"
+             "请生成并提交 BOM，或关闭 require_bom")
+    # 默认 bom.csv 不存在且未启用 require_bom：跳过，不报错
 
     result.issues.sort(key=lambda i: (i.level != "error", i.rule, i.designator))
     return result
