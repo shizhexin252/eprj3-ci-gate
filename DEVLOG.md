@@ -89,3 +89,21 @@
   坏 JSON/空内容、无 key 退出码 2、dry-run、报告并入、关思考
   参数）；四案例退出码回归无变化。
 - 下一步：演示视频（提交前录制），然后正式提交。
+
+## 2026-12-25 · v0.5 门禁防绕过（审查问题修复）
+
+- 严格解析：格式错误记录行默认退出码 2 并报告文件与行号，
+  `--allow-skipped-lines` / 配置 `allow_skipped_lines` 可放宽。
+- 整侧缺失：`require_both_sides` 默认开，新规则 `missing_side`；
+  单侧工程可关。删 BOM 拦截：`require_bom`（默认关，CI 模板
+  启用）+ 新规则 `bom_required`。CLI 开关覆盖配置。
+- 重复位号：同 Device 独立实例也报；多单元器件凭
+  Multi-Part Group 属性或 partId ".N" 后缀放行（H610 样本
+  CPU1/PCH1/DIMM 实测信号）；PCB 多封装实例一律报。
+- DNP 改逐位号可比性：PCB 提供 Add into BOM 属性才比对，
+  明确 yes vs 原理图 no 不再漏报，无属性位号跳过防误报。
+- CI 模板：触发路径覆盖子目录 sch/pcb/bom/配置，clone 固定
+  tag v0.5.0，默认 --require-bom；新增本仓库
+  .github/workflows/tests.yml（Python 3.10/3.12 矩阵）。
+- 单元测试增至 67 个（新增 test_v05_hardening.py 14 个反例）；
+  四案例退出码回归无变化，H610 样本复跑无回归。
