@@ -9,6 +9,7 @@
   "require_both_sides": true,
   "require_bom": false,
   "allow_skipped_lines": false,
+  "require_project_index": false,
   "ai": {"base_url": "https://api-maas.teleai.com.cn/v1",
          "model": "Xing4.0-29B-A4B"}
 }
@@ -54,7 +55,7 @@ def load_config(path):
         ):
             raise ParseError(f"配置 {key} 必须是字符串数组")
     for key in ("require_both_sides", "require_bom",
-                "allow_skipped_lines"):
+                "allow_skipped_lines", "require_project_index"):
         if key in config and not isinstance(config[key], bool):
             raise ParseError(f"配置 {key} 必须是布尔值")
     bom_path = config.get("bom_path")
@@ -86,6 +87,9 @@ def default_config() -> dict:
         "require_both_sides": True,
         "require_bom": False,
         "allow_skipped_lines": False,
+        # 默认关保兼容；CI 模板传 --require-project-index 启用，
+        # 索引缺失/损坏即红灯。想本地也严格就改 true。
+        "require_project_index": False,
         # 不写 bom_path：默认用工程目录下 bom.csv，没有则跳过校验；
         # 需要指定路径时自行添加 "bom_path": "hardware/bom.csv"
     }
