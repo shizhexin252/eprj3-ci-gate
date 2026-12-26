@@ -1,5 +1,26 @@
 # 开发日志
 
+## 2026-12-26 · v0.9 配置防降级与 BOM DNP 严格取值
+
+- CI 模板新增 `REQUIRE_CONFIG`（默认 "false" 保兼容）：设为
+  true/1/yes（大小写不敏感）后 gate-config.json 缺失直接
+  `::error::` 红灯退出，删配置的 PR 不能降级为默认规则通过；
+  空值/其他值按 false 警告继续。工具侧不加 `--require-config`：
+  显式 `--config` 指向缺失文件本就 ParseError 退出码 2，
+  开关只需决定模板传不传 --config，模板层即可闭环。
+- BOM DNP 列严格取值：真值 dnp/yes/y/true/1/是/不装配/不焊，
+  假值 no/n/false/0/否/装配，空=装配（生成 BOM 只写 DNP/空）；
+  未知值（如 DNPP、yse、t/f、待定）抛 ParseError 带 CSV 行号，
+  经既有机制以 bom_stale error 拦截（与表头/数量/重复位号
+  等 BOM 格式错误一致，退出码 1），不再静默当装配。
+- 模拟使用者仓库验证（本地等价模拟模板 run 块 shell 逻辑，
+  工程放子目录 hardware/my-board，工具以本地源码代替 clone）：
+  配置缺失+REQUIRE_CONFIG=false → 警告后通过退出 0；
+  =true 与 =TRUE → ::error:: 退出 1；空值 → 警告退出 0；
+  配置 JSON 损坏 → 退出 2 报解析错误；BOM DNP 拼错 DNPP →
+  bom_stale 错误退出 1。三种情形均符合预期（模拟仓库未入库）。
+- 新增 tests/test_v09_hardening.py 反例测试。
+
 ## 2026-12-22 · v0.1 首版
 
 - 立项：嘉立创 EDA AI 工具生态热身赛「工具生态」赛道，
