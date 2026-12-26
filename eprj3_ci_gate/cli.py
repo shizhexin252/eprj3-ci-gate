@@ -68,6 +68,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--allow-skipped-lines", action=argparse.BooleanOptionalAction,
         default=None,
         help="放宽格式错误记录行（默认严格，坏行退出码 2）")
+    parser.add_argument(
+        "--require-project-index",
+        action=argparse.BooleanOptionalAction, default=None,
+        help="要求 .eprj3 工程索引存在且完好（覆盖配置 "
+             "require_project_index，CI 模板默认启用）")
     return parser
 
 
@@ -75,7 +80,7 @@ def _apply_gate_flags(config, args):
     """CLI 门禁开关覆盖配置（None 表示未指定）。"""
     config = dict(config)
     for key in ("require_bom", "require_both_sides",
-                "allow_skipped_lines"):
+                "allow_skipped_lines", "require_project_index"):
         value = getattr(args, key, None)
         if value is not None:
             config[key] = value
@@ -95,6 +100,11 @@ def build_bom_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--allow-skipped-lines", action="store_true",
         help="放宽格式错误记录行（默认严格，坏行退出码 2）")
+    parser.add_argument(
+        "--require-project-index",
+        action=argparse.BooleanOptionalAction, default=None,
+        help="要求 .eprj3 工程索引存在且完好（覆盖配置 "
+             "require_project_index，CI 模板默认启用）")
     return parser
 
 
@@ -117,7 +127,9 @@ def _run_check(argv) -> int:
         config = _apply_gate_flags(load_config(args.config), args)
         project = load_project(
             args.project,
-            allow_skipped_lines=config.get("allow_skipped_lines", False))
+            allow_skipped_lines=config.get("allow_skipped_lines", False),
+            require_project_index=config.get(
+                "require_project_index", False))
         result = run_checks(project, config, bom_path=args.bom)
     except ParseError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -172,7 +184,9 @@ def _run_explain(argv) -> int:
         config = _apply_gate_flags(load_config(args.config), args)
         project = load_project(
             args.project,
-            allow_skipped_lines=config.get("allow_skipped_lines", False))
+            allow_skipped_lines=config.get("allow_skipped_lines", False),
+            require_project_index=config.get(
+                "require_project_index", False))
         result = run_checks(project, config, bom_path=args.bom)
     except ParseError as exc:
         print(f"错误: {exc}", file=sys.stderr)
