@@ -146,3 +146,26 @@
   反例）；四案例退出码回归无变化，H610 样本复跑无回归
   （1060/1060 位号、64 警告、27 DNP、BOM 175 行）。
   CI 模板 clone 固定 tag 更新为 v0.7.0。
+
+## 2026-12-26 · v0.8 跨侧器件属性比对
+
+- 新规则 cross_side_attr_mismatch（默认开启、warning；
+  配置 cross_side_attrs / CLI --no-cross-side-attrs 关闭，
+  级别可升 error）：同位号两侧都明确提供 Supplier
+  Footprint（封装）/ Supplier Part（嘉立创编号）/
+  Manufacturer Part（制造商型号）/ Value（器件值）且
+  归一化（空白折叠、全角转半角、大小写不敏感）后不同
+  才报，一侧缺失不报；Convert to PCB=no 豁免，多单元
+  按位号聚合每字段一条。
+- Footprint UUID 不作判据：H610 实测 56 个位号两侧 UUID
+  不同（PCB 侧带 _eNNNN 实例后缀的派生副本），其中 46 个
+  Supplier Footprint 相同、10 个一侧无封装名；UUID 不同
+  不等于封装不同。无 Supplier Footprint 时两侧 Footprint
+  都是名称形态才比名称，UUID vs 名称不可比不报。
+- H610 实测：四字段两侧都有值的位号分别为 1004/996/
+  995/1054，差异均为 0；开启新规则复跑警告仍 64 条
+  （跨侧零命中），1060/1060 位号、27 DNP、BOM 175 行
+  无回归。故默认开启但只 warning，误报风险低又不阻断。
+- 单元测试增至 102 个（新增 test_v08_cross_side.py 12 个
+  反例）；四案例退出码回归无变化。CI 模板 clone 固定
+  tag 更新为 v0.8.0。
