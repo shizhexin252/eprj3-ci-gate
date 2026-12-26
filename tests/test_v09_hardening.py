@@ -33,7 +33,7 @@ class TestRequireConfigTemplate(unittest.TestCase):
         self.assertIn('REQUIRE_CONFIG: "false"', text)
         self.assertIn("REQUIRE_CONFIG 已启用但配置文件不存在", text)
         self.assertIn("[Tt][Rr][Uu][Ee]|1|[Yy][Ee][Ss]", text)
-        self.assertIn("EPRJ3_CI_GATE_REF: v0.9.0", text)
+        self.assertIn("EPRJ3_CI_GATE_REF: v0.10.0", text)
 
 
 class TestBomDnpValues(unittest.TestCase):
