@@ -165,27 +165,36 @@ def parse_bom_csv(text: str, source: str = "bom.csv"):
     容忍 CRLF、空行、单元格首尾空白与列序不同；
     表头无法识别时抛 ParseError 并说明原因。
     """
-    reader = csv.reader(io.StringIO(text))
-    raw_rows = [row for row in reader
-                if any(cell.strip() for cell in row)]
-    if not raw_rows:
+    # v0.10：不再预过滤空行再重新编号（空行会让报错行号偏移，
+    # 且按物理行过滤会砍坏引号内嵌换行的多行字段）。逐条读
+    # 记录、用 reader.line_num 记原始物理行号（多行字段指向
+    # 记录结束行），空行在记录级跳过，行号与编辑器一致。
+    reader = csv.reader(io.StringIO(text, newline=""))
+    rows = []
+    for raw in reader:
+        if not any(cell.strip() for cell in raw):
+            continue
+        rows.append((reader.line_num, raw))
+    if not rows:
         raise ParseError(f"BOM 文件 {source} 为空")
+    header_lineno, header_row = rows[0]
     header = []
-    for cell in raw_rows[0]:
+    for cell in header_row:
         canonical = _HEADER_ALIASES.get(cell.strip().lower())
         if canonical is None:
             raise ParseError(
-                f"BOM 文件 {source} 表头无法识别: {cell.strip()!r}，"
-                f"应为 {BOM_HEADERS}（列序可不同）"
+                f"BOM 文件 {source} 第 {header_lineno} 行表头无法识别: "
+                f"{cell.strip()!r}，应为 {BOM_HEADERS}（列序可不同）"
             )
         header.append(canonical)
     if sorted(header) != sorted(BOM_HEADERS):
         raise ParseError(
-            f"BOM 文件 {source} 表头应恰好包含 {BOM_HEADERS}，"
-            f"实际为 {header}"
+            f"BOM 文件 {source} 第 {header_lineno} 行表头应恰好包含 "
+            f"{BOM_HEADERS}，实际为 {header}"
         )
     records = {}
-    for lineno, raw in enumerate(raw_rows[1:], start=2):
+    seen_lineno = {}
+    for lineno, raw in rows[1:]:
         if len(raw) != len(header):
             raise ParseError(
                 f"BOM 文件 {source} 第 {lineno} 行列数 {len(raw)} "
@@ -207,7 +216,9 @@ def parse_bom_csv(text: str, source: str = "bom.csv"):
         for des in designators:
             if des in records:
                 raise ParseError(
-                    f"BOM 文件 {source} 位号 {des} 重复出现")
+                    f"BOM 文件 {source} 位号 {des} 重复出现："
+                    f"第 {seen_lineno[des]} 行与第 {lineno} 行")
+            seen_lineno[des] = lineno
             records[des] = {
                 "value": row["器件值/名称"],
                 "footprint": row["封装"],
