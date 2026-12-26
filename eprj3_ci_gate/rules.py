@@ -25,6 +25,7 @@ DEFAULT_LEVELS = {
     "bom_stale": "error",
     "missing_side": "error",
     "bom_required": "error",
+    "cross_side_attr_mismatch": "warning",
 }
 
 RULE_TITLES = {
@@ -36,6 +37,7 @@ RULE_TITLES = {
     "bom_stale": "BOM 过期（与工程不一致）",
     "missing_side": "整侧图纸缺失（原理图或 PCB）",
     "bom_required": "已纳入 BOM 管理但 BOM 文件缺失",
+    "cross_side_attr_mismatch": "原理图与 PCB 同位号器件属性不一致",
 }
 
 
@@ -99,6 +101,38 @@ def _by_designator(components):
 def _merged_list(project, comps):
     return [project.merged_attrs(c) for c in comps]
 
+
+UUID_LIKE = re.compile(r"^[0-9a-f]{32}(_.+)?$", re.I)
+
+# 跨侧比对字段：(属性名, 中文名, 大小写不敏感?)
+# 只比语义字段。Footprint 是 UUID：H610 实测 56 个位号两侧
+# UUID 不同（PCB 侧带 _eNNNN 实例后缀的派生副本），其中 46 个
+# Supplier Footprint 相同——UUID 不同不等于封装不同，不能作
+# 判据。封装以 Supplier Footprint（名称）为准；无此字段时
+# 若两侧 Footprint 都是名称形态（非 UUID）才比名称。
+CROSS_SIDE_FIELDS = (
+    ("Supplier Footprint", "封装", True),
+    ("Supplier Part", "嘉立创编号", True),
+    ("Manufacturer Part", "制造商型号", True),
+    ("Value", "器件值", True),
+)
+
+
+def _norm_attr(value, case_insensitive=True):
+    text = str(value or "").strip()
+    text = re.sub(r"\s+", " ", text)
+    # 全角转半角（中文输入习惯）
+    text = "".join(
+        chr(ord(ch) - 0xFEE0) if "\uFF01" <= ch <= "\uFF5E" else ch
+        for ch in text)
+    return text.lower() if case_insensitive else text
+
+
+def _side_values(project, comps, field_name, case_insensitive):
+    return {
+        _norm_attr(a.get(field_name), case_insensitive)
+        for a in _merged_list(project, comps)
+    } - {""}
 
 def run_checks(project, config=None, bom_path=None) -> CheckResult:
     """对已加载工程运行全部规则。config 为已校验的配置 dict。
@@ -290,6 +324,47 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
              f"require_bom 已启用但 BOM 文件不存在: {resolved_bom}，"
              "请生成并提交 BOM，或关闭 require_bom")
     # 默认 bom.csv 不存在且未启用 require_bom：跳过，不报错
+
+
+    # 规则 7：跨侧器件属性比对（v0.8，可选，默认 warning）。
+    # 同位号两侧都明确提供某语义字段且归一化后不同才报；
+    # 一侧缺失/为空不报，避免缺省属性误报。H610 实测
+    # 1060 位号四字段零命中，故默认开启但只 warning，
+    # 团队可升 error 或 cross_side_attrs=false 关闭。
+    # Convert to PCB=no（全部单元）豁免；单侧位号归规则 1，
+    # 不重复报；同位号同字段只报一条（多单元聚合集合比对）。
+    if config.get("cross_side_attrs", True) and sch and pcb:
+        for des in sorted(set(sch) & set(pcb)):
+            sch_attrs = _merged_list(project, sch[des])
+            if sch_attrs and all(_is_no(a.get("Convert to PCB"))
+                                 for a in sch_attrs):
+                continue
+            for field_name, label, ci in CROSS_SIDE_FIELDS:
+                sv = _side_values(project, sch[des], field_name, ci)
+                pv = _side_values(project, pcb[des], field_name, ci)
+                if sv and pv and sv != pv:
+                    emit("cross_side_attr_mismatch", des,
+                         f"{label}（{field_name}）两侧不一致："
+                         f"原理图 {'/'.join(sorted(sv))}，"
+                         f"PCB {'/'.join(sorted(pv))}"
+                         "（改了一侧未同步另一侧？）")
+            # 封装名称形态兜底：无 Supplier Footprint 时，
+            # 两侧 Footprint 都是名称（非 UUID）才比
+            if not _side_values(project, sch[des],
+                                "Supplier Footprint", True) or \
+               not _side_values(project, pcb[des],
+                                "Supplier Footprint", True):
+                sv = {v for v in _side_values(
+                    project, sch[des], "Footprint", True)
+                    if not UUID_LIKE.match(v)}
+                pv = {v for v in _side_values(
+                    project, pcb[des], "Footprint", True)
+                    if not UUID_LIKE.match(v)}
+                if sv and pv and sv != pv:
+                    emit("cross_side_attr_mismatch", des,
+                         f"封装（Footprint）两侧不一致："
+                         f"原理图 {'/'.join(sorted(sv))}，"
+                         f"PCB {'/'.join(sorted(pv))}")
 
     result.issues.sort(key=lambda i: (i.level != "error", i.rule, i.designator))
     return result
