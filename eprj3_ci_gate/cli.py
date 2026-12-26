@@ -73,6 +73,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction, default=None,
         help="要求 .eprj3 工程索引存在且完好（覆盖配置 "
              "require_project_index，CI 模板默认启用）")
+    parser.add_argument(
+        "--cross-side-attrs", action=argparse.BooleanOptionalAction,
+        default=None,
+        help="跨侧器件属性比对（默认开 warning，"
+             "--no-cross-side-attrs 关闭）")
     return parser
 
 
@@ -80,7 +85,8 @@ def _apply_gate_flags(config, args):
     """CLI 门禁开关覆盖配置（None 表示未指定）。"""
     config = dict(config)
     for key in ("require_bom", "require_both_sides",
-                "allow_skipped_lines", "require_project_index"):
+                "allow_skipped_lines", "require_project_index",
+                "cross_side_attrs"):
         value = getattr(args, key, None)
         if value is not None:
             config[key] = value
@@ -179,6 +185,9 @@ def _run_explain(argv) -> int:
     parser.add_argument(
         "--allow-skipped-lines", action=argparse.BooleanOptionalAction,
         default=None, help="放宽格式错误记录行（默认严格）")
+    parser.add_argument(
+        "--cross-side-attrs", action=argparse.BooleanOptionalAction,
+        default=None, help="跨侧器件属性比对（默认开 warning）")
     args = parser.parse_args(argv)
     try:
         config = _apply_gate_flags(load_config(args.config), args)
