@@ -23,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.9 已实现）
+## 功能（v0.10 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -83,6 +83,14 @@
   （DNP/yes/y/true/1/是/不装配/不焊）、假值
   （no/n/false/0/否/装配）与空，拼错等未知值报 CSV 行号
   并以 bom_stale 错误拦截，不再静默当作装配。
+- **模板必然触发与 BOM 原始行号**（v0.10）：CI 模板取消
+  `paths` 路径过滤——`CONFIG_FILE` 与配置 `bom_path` 可
+  自定义文件名，paths 白名单兜不住任意命名，只改自定义
+  文件时门禁会静默不运行；工具秒级，多跑成本低，模板用
+  concurrency 取消同分支旧运行减噪。BOM 解析改用
+  `csv.reader.line_num` 记原始物理行号，表头前/行间/尾部
+  空行不再让报错行号偏移，重复位号报两处行号，引号内嵌
+  换行字段不被空行过滤砍坏。
 - **可选 AI 解释层**（v0.4，默认关闭）：`explain` 子命令把检查
   结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
   不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
@@ -131,6 +139,10 @@ python -m eprj3_ci_gate <工程目录> --bom path/to/bom.csv   # 指定路径
 目录下 `gate-config.json`（`CONFIG_FILE` 可改，缺失时警告并按
 默认规则继续，损坏则红灯）并固定工具版本 tag；单侧工程加
 `--no-require-both-sides`，还没纳入 BOM 管理的去掉 `--require-bom`。
+模板不设 `paths` 过滤，`CONFIG_FILE`/`bom_path` 自定义命名
+后改动照样触发；**已采用配置文件的仓库请把模板
+`REQUIRE_CONFIG` 设为 `"true"`**（默认 `"false"`），删配置
+的 PR 直接红灯、不降级为默认规则。
 本仓库自身 CI 见 `.github/workflows/tests.yml`（单元测试矩阵 +
 示例退出码回归）。
 
@@ -220,6 +232,7 @@ python -m unittest discover -s tests -v
 | 模板加载配置/ticket 与 id 严格校验/工程索引校验 | tests/test_v07_hardening.py 反例测试 | ✅ v0.7 |
 | 跨侧器件属性比对 | tests/test_v08_cross_side.py 反例测试 + H610 实测零命中 | ✅ v0.8 |
 | 配置防降级/BOM DNP 严格取值 | tests/test_v09_hardening.py 反例测试 + 模拟使用者仓库验证三种情形 | ✅ v0.9 |
+| 模板必然触发/BOM 原始行号 | tests/test_v10_hardening.py 反例测试 | ✅ v0.10 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
@@ -240,8 +253,10 @@ python -m unittest discover -s tests -v
   关键字段严格校验；require_project_index 工程索引校验。
 - v0.8：跨侧器件属性比对（封装/编号/器件值，
   只比两侧都提供的语义字段，默认 warning 可关）。
-- v0.9（当前）：CI 模板 REQUIRE_CONFIG 防删配置降级；
+- v0.9：CI 模板 REQUIRE_CONFIG 防删配置降级；
   BOM DNP 列未知值报行号拦截。
+- v0.10（当前）：CI 模板取消 paths 过滤防自定义文件名
+  静默不触发；BOM 报错改原始物理行号。
 - 提交前：演示视频。
 
 ## 限制说明
