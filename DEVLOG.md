@@ -125,3 +125,24 @@
 - 单元测试增至 78 个（新增 test_v06_hardening.py 11 个反例）；
   四案例退出码回归无变化，H610 样本复跑无回归
   （1060/1060 位号、64 警告、27 DNP、BOM 175 行）。
+
+## 2026-12-26 · v0.7 配置加载与索引校验（审查问题修复）
+
+- CI 模板新增 CONFIG_FILE（默认工程目录下 gate-config.json，
+  相对 PROJECT_DIR）：存在则传 --config 并打印实际路径，
+  不存在打印警告按默认规则继续，存在但损坏红灯；此前触发
+  路径含配置文件但命令没传 --config，配置被静默忽略。
+- 严格解析补关键字段：非 DOCHEAD 记录 ticket 必须是非负
+  JSON 整数、id 必须非空字符串，坏行走文件+行号退出码 2
+  （--allow-skipped-lines 可放宽）。H610 真实工程 313,529
+  行实测仅 DOCHEAD 缺 id/部分缺 ticket，故 DOCHEAD 只豁免
+  缺失、存在但非法仍算坏；数字字符串 ticket 算坏。
+- 新增 require_project_index（默认关保兼容，init 默认配置
+  写入 false，CI 模板传 --require-project-index 启用）：
+  顶层无 .eprj3 索引、任一索引读取失败/JSON 损坏/非对象
+  即退出码 2 并报告路径与原因；未启用时索引问题记入报告
+  统计可见，不再静默忽略。
+- 单元测试增至 90 个（新增 test_v07_hardening.py 12 个
+  反例）；四案例退出码回归无变化，H610 样本复跑无回归
+  （1060/1060 位号、64 警告、27 DNP、BOM 175 行）。
+  CI 模板 clone 固定 tag 更新为 v0.7.0。
