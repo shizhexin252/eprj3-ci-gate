@@ -122,6 +122,7 @@ def run_checks(project, config=None, bom_path=None) -> CheckResult:
         "sch_designators": len(sch),
         "pcb_designators": len(pcb),
         "skipped_lines": project.skipped_lines,
+        "project_index_error": project.index_error,
     }
 
     def emit(rule, designator, message):
