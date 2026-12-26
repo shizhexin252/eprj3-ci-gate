@@ -4,6 +4,12 @@
 # 触发路径覆盖子目录工程（如 hardware/my-board/sch/**）与配置文件变更。
 # 模板默认启用 --require-bom：已纳入 BOM 管理的项目删掉 bom.csv
 # 也会红灯；还没纳入 BOM 管理的项目请去掉该参数。
+# 模板默认启用 --require-project-index：.eprj3 工程索引缺失或
+# 损坏即红灯（工程打不开不该假通过）。
+# 配置文件默认读工程目录下 gate-config.json（CONFIG_FILE，
+# 相对 PROJECT_DIR）：存在则传 --config 并在日志打印实际路径，
+# 不存在则打印警告按默认规则继续（配置可选，不逼建文件）；
+# 存在但 JSON 损坏会红灯，不静默忽略。
 # 生成 BOM：python -m eprj3_ci_gate bom <工程目录> -o <工程目录>/bom.csv
 name: eprj3 CI 门禁
 
@@ -27,9 +33,11 @@ on:
 
 env:
   PROJECT_DIR: . # ← 改成你的 .eprj3 工程目录，如 hardware/my-board
+  CONFIG_FILE: gate-config.json # ← 配置文件（相对 PROJECT_DIR），
+  # 放仓库根则改成如 ../../gate-config.json
   # 固定工具版本，避免上游更新悄然改变门禁结果；
   # 升级时改这里的 tag（或完整 commit SHA）并先在 PR 里验证。
-  EPRJ3_CI_GATE_REF: v0.6.0
+  EPRJ3_CI_GATE_REF: v0.7.0
 
 jobs:
   eprj3-ci-gate:
@@ -46,5 +54,15 @@ jobs:
             /tmp/eprj3-ci-gate
       - name: 运行门禁检查
         run: |
+          CONFIG_PATH="$GITHUB_WORKSPACE/$PROJECT_DIR/$CONFIG_FILE"
+          CONFIG_ARGS=()
+          if [ -f "$CONFIG_PATH" ]; then
+            echo "加载配置文件: $CONFIG_PATH"
+            CONFIG_ARGS=(--config "$CONFIG_PATH")
+          else
+            echo "::warning::未找到配置文件 $CONFIG_PATH，按默认规则检查"
+          fi
           PYTHONPATH=/tmp/eprj3-ci-gate python3 -m eprj3_ci_gate \
-            "$GITHUB_WORKSPACE/$PROJECT_DIR" --require-bom
+            "$GITHUB_WORKSPACE/$PROJECT_DIR" \
+            --require-bom --require-project-index \
+            "${CONFIG_ARGS[@]}"
