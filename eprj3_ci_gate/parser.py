@@ -64,6 +64,8 @@ class Project:
     pcb_files: list = field(default_factory=list)
     skipped_lines: int = 0
     skipped_details: list = field(default_factory=list)  # [(文件, 行号)]
+    index_files: list = field(default_factory=list)  # 顶层 *.eprj3 索引
+    index_error: str = ""  # 未启用 require_project_index 时的索引问题
 
     @property
     def devices(self) -> dict:
@@ -152,10 +154,27 @@ def parse_source_file_detailed(path: str):
                 continue
             header, body = parsed
             rtype = str(header.get("type", ""))
-            ticket = header.get("ticket", 0)
-            try:
-                ticket = int(ticket)
-            except (TypeError, ValueError):
+            # 关键字段严格校验（v0.7）：非 DOCHEAD 记录 ticket 必须
+            # 是非负 JSON 整数、id 必须是非空字符串。旧逻辑缺失/
+            # 非法 ticket 当 0、id 当空串，较新的删除记录 ticket
+            # 损坏时旧器件记录会继续生效假通过。H610 真实工程
+            # 313,529 行实测：仅 DOCHEAD 缺 id（全部）与部分缺
+            # ticket，其余记录 ticket 恒 int、id 恒非空，故
+            # DOCHEAD 只豁免缺失，存在但非法仍算坏行；数字
+            # 字符串 ticket 属规格外同样算坏（放宽走
+            # --allow-skipped-lines）。显式 ticket=0 合法。
+            ticket = header.get("ticket")
+            rid_raw = header.get("id")
+            ticket_ok = (type(ticket) is int and ticket >= 0) or (
+                ticket is None and rtype == "DOCHEAD")
+            id_ok = (isinstance(rid_raw, str) and bool(rid_raw.strip())) or (
+                rtype == "DOCHEAD"
+                and (rid_raw is None or isinstance(rid_raw, str)))
+            if not ticket_ok or not id_ok:
+                skipped += 1
+                skipped_details.append((path, lineno))
+                continue
+            if ticket is None:
                 ticket = 0
             if rtype == "DOCHEAD":
                 doc_seq += 1
@@ -165,7 +184,7 @@ def parse_source_file_detailed(path: str):
                 doc_type = str(body.get("docType", "") or "")
                 doc_uuid = str(body.get("uuid", "") or "")
                 # DOCHEAD 本身也保留，便于上层感知文档边界
-                rec = Record(rtype, ticket, str(header.get("id", "")),
+                rec = Record(rtype, ticket, str(header.get("id") or ""),
                              body, doc_type, doc_uuid)
                 key = (doc_uuid or f"{doc_type}#{doc_seq}", rtype, rec.id)
                 if key not in best:
@@ -173,7 +192,7 @@ def parse_source_file_detailed(path: str):
                 if key not in best or ticket >= best[key].ticket:
                     best[key] = rec
                 continue
-            rid = str(header.get("id", ""))
+            rid = str(header.get("id") or "")
             doc_key = doc_uuid or f"{doc_type}#{doc_seq}"
             key = (doc_key, rtype, rid)
             if key not in best:
@@ -237,7 +256,8 @@ def _extract(records_by_file, wanted_doc_types, source):
     return components, devices
 
 
-def load_project(path: str, allow_skipped_lines: bool = False) -> Project:
+def load_project(path: str, allow_skipped_lines: bool = False,
+                 require_project_index: bool = False) -> Project:
     """加载 .eprj3 工程目录。结构不完整时抛 ParseError。
 
     默认严格：任一源文件存在格式错误的记录行即抛 ParseError
@@ -259,14 +279,42 @@ def load_project(path: str, allow_skipped_lines: bool = False) -> Project:
         )
     project = Project(path=path, sch_files=sch_files, pcb_files=pcb_files)
 
+    # 工程索引校验（v0.7）：旧逻辑把 .eprj3 索引当可选且忽略
+    # 读取/JSON 错误，索引损坏（工程已打不开）仍可假通过。
+    # require_project_index 启用时（配置或 CLI，CI 模板默认
+    # 启用）：顶层无索引、任一索引读取失败/JSON 损坏/非对象
+    # 都抛 ParseError（退出码 2）并报告路径与原因；多个索引
+    # 全部校验，不猜哪个是真索引。未启用时保持兼容，但问题
+    # 记入 index_error 并在报告统计中可见，不再静默。
     index_files = sorted(glob.glob(os.path.join(path, "*.eprj3")))
-    if index_files:
+    project.index_files = index_files
+    index_errors = []
+    for index_path in index_files:
         try:
-            with open(index_files[0], encoding="utf-8", errors="replace") as fh:
+            with open(index_path, encoding="utf-8") as fh:
                 index = json.load(fh)
+        except OSError as exc:
+            index_errors.append(f"{index_path}（读取失败: {exc}）")
+            continue
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            index_errors.append(f"{index_path}（JSON 损坏: {exc}）")
+            continue
+        if not isinstance(index, dict):
+            index_errors.append(f"{index_path}（顶层不是 JSON 对象）")
+            continue
+        if not project.name:
             project.name = str(index.get("name", "") or "")
-        except (OSError, json.JSONDecodeError):
-            pass
+    if require_project_index and not index_files:
+        raise ParseError(
+            f"工程目录 {path} 下未找到 .eprj3 工程索引"
+            "（require_project_index 已启用），工程可能已损坏"
+            "或目录选错；确认无索引也可检查时去掉"
+            " --require-project-index 或配置 require_project_index")
+    if index_errors:
+        detail = "；".join(index_errors)
+        if require_project_index:
+            raise ParseError(f"工程索引损坏: {detail}")
+        project.index_error = detail
     if not project.name:
         project.name = os.path.basename(os.path.abspath(path))
 
