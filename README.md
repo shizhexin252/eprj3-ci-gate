@@ -23,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.8 已实现）
+## 功能（v0.9 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -75,6 +75,14 @@
   PCB 侧为带实例后缀的派生副本，其中 46 个封装名相同；四字段
   在 1060 位号上零命中）。`cross_side_attrs=false` 或
   `--no-cross-side-attrs` 关闭，规则级别可升 error。
+- **配置防降级与 BOM DNP 严格取值**（v0.9）：CI 模板新增
+  `REQUIRE_CONFIG` 开关（默认 false），已采用配置的项目设为
+  true 后删配置文件的 PR 直接红灯，不降级为默认规则；工具侧
+  显式 `--config` 指向缺失文件本就退出码 2，故不另加
+  `--require-config`。已提交 BOM 的 DNP 列只接受明确真值
+  （DNP/yes/y/true/1/是/不装配/不焊）、假值
+  （no/n/false/0/否/装配）与空，拼错等未知值报 CSV 行号
+  并以 bom_stale 错误拦截，不再静默当作装配。
 - **可选 AI 解释层**（v0.4，默认关闭）：`explain` 子命令把检查
   结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
   不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
@@ -211,6 +219,7 @@ python -m unittest discover -s tests -v
 | 属性来源隔离/豁免与组值判定/header 校验 | tests/test_v06_hardening.py 反例测试 | ✅ v0.6 |
 | 模板加载配置/ticket 与 id 严格校验/工程索引校验 | tests/test_v07_hardening.py 反例测试 | ✅ v0.7 |
 | 跨侧器件属性比对 | tests/test_v08_cross_side.py 反例测试 + H610 实测零命中 | ✅ v0.8 |
+| 配置防降级/BOM DNP 严格取值 | tests/test_v09_hardening.py 反例测试 + 模拟使用者仓库验证三种情形 | ✅ v0.9 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
@@ -229,8 +238,10 @@ python -m unittest discover -s tests -v
   CI 精确断言退出码并补测 Python 3.9。
 - v0.7：CI 模板真正加载 gate-config.json；ticket/id
   关键字段严格校验；require_project_index 工程索引校验。
-- v0.8（当前）：跨侧器件属性比对（封装/编号/器件值，
+- v0.8：跨侧器件属性比对（封装/编号/器件值，
   只比两侧都提供的语义字段，默认 warning 可关）。
+- v0.9（当前）：CI 模板 REQUIRE_CONFIG 防删配置降级；
+  BOM DNP 列未知值报行号拦截。
 - 提交前：演示视频。
 
 ## 限制说明
