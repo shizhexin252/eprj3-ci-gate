@@ -32,6 +32,28 @@ _HEADER_ALIASES = {
     "dnp": "DNP", "不装配": "DNP",
 }
 
+# 已提交 BOM 的 DNP 列取值（strip + lower 后比对，v0.9）：
+# 生成 BOM 只写 "DNP" 或空；手写/外部导出常见中英文值一并接受，
+# 其余未知值（如拼错的 DNPP、yse）明确报错带 CSV 行号，
+# 不再静默当作「装配」。单字母 t/f 歧义大，不接受。
+_DNP_TRUE = frozenset(
+    ("dnp", "yes", "y", "true", "1", "是", "不装配", "不焊"))
+_DNP_FALSE = frozenset(
+    ("", "no", "n", "false", "0", "否", "装配"))
+
+
+def _parse_dnp(raw, source, lineno):
+    value = str(raw or "").strip().lower()
+    if value in _DNP_TRUE:
+        return True
+    if value in _DNP_FALSE:
+        return False
+    raise ParseError(
+        f"BOM 文件 {source} 第 {lineno} 行 DNP 值 {raw!r} 无法识别，"
+        f"应为真值 {sorted(_DNP_TRUE)}、假值 "
+        f"{sorted(v for v in _DNP_FALSE if v)} 或空（装配）")
+
+
 _NATURAL = re.compile(r"(\d+)")
 
 
@@ -181,7 +203,7 @@ def parse_bom_csv(text: str, source: str = "bom.csv"):
                 f"BOM 文件 {source} 第 {lineno} 行数量 "
                 f"{row['数量']!r} 不是整数"
             ) from None
-        dnp = row["DNP"].strip().lower() in ("dnp", "yes", "true", "1", "是")
+        dnp = _parse_dnp(row["DNP"], source, lineno)
         for des in designators:
             if des in records:
                 raise ParseError(
