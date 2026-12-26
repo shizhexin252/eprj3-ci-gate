@@ -23,7 +23,7 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.7 已实现）
+## 功能（v0.8 已实现）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -35,6 +35,7 @@
 | `bom_stale` | 错误 | 已提交 BOM 与工程不一致（位号新增/删除、值/封装/编号/DNP 变更、数量不符） |
 | `missing_side` | 错误 | 整侧图纸缺失（`require_both_sides` 默认开，单侧工程可关） |
 | `bom_required` | 错误 | `require_bom` 启用后 BOM 文件缺失（默认关，CI 模板启用） |
+| `cross_side_attr_mismatch` | 警告 | 同位号两侧封装/编号/器件值明确不一致（只比两侧都提供的字段；`cross_side_attrs` 默认开，可关或升 error） |
 
 - 解析层处理 `.eprj3` 的多文档内嵌、实例+器件两层属性合并、
   ticket 日志去重与删除记录（见 [docs/format-notes.md](docs/format-notes.md)）。
@@ -67,6 +68,13 @@
   分开保存，规则各读本侧、BOM 以原理图为准，PCB 侧属性不再
   覆盖原理图侧掩盖缺封装或 BOM 变更。Convert to PCB=no 豁免
   需全部单元都标记；多单元判定核对 Multi-Part Group 组值。
+- **跨侧属性比对**（v0.8）：同位号在原理图与 PCB 对应不同
+  封装（Supplier Footprint）、嘉立创编号、制造商型号或器件值
+  时报 warning，只比两侧都明确提供的字段，一侧缺失不报。
+  Footprint UUID 不作判据（H610 实测 56 个位号两侧 UUID 不同、
+  PCB 侧为带实例后缀的派生副本，其中 46 个封装名相同；四字段
+  在 1060 位号上零命中）。`cross_side_attrs=false` 或
+  `--no-cross-side-attrs` 关闭，规则级别可升 error。
 - **可选 AI 解释层**（v0.4，默认关闭）：`explain` 子命令把检查
   结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
   不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
@@ -202,6 +210,7 @@ python -m unittest discover -s tests -v
 | 门禁防绕过（坏行/整侧缺失/删 BOM/重复位号/DNP） | tests/test_v05_hardening.py 反例测试 | ✅ v0.5 |
 | 属性来源隔离/豁免与组值判定/header 校验 | tests/test_v06_hardening.py 反例测试 | ✅ v0.6 |
 | 模板加载配置/ticket 与 id 严格校验/工程索引校验 | tests/test_v07_hardening.py 反例测试 | ✅ v0.7 |
+| 跨侧器件属性比对 | tests/test_v08_cross_side.py 反例测试 + H610 实测零命中 | ✅ v0.8 |
 | 演示视频 | 不露脸录屏，展示三案例与异常处理 | ⏳ 提交前 |
 
 ## 开发计划
@@ -218,8 +227,10 @@ python -m unittest discover -s tests -v
 - v0.6：DEVICE 属性按来源隔离、Convert to PCB 豁免
   改全部单元判定、多单元组值核对、header 结构校验、
   CI 精确断言退出码并补测 Python 3.9。
-- v0.7（当前）：CI 模板真正加载 gate-config.json；ticket/id
+- v0.7：CI 模板真正加载 gate-config.json；ticket/id
   关键字段严格校验；require_project_index 工程索引校验。
+- v0.8（当前）：跨侧器件属性比对（封装/编号/器件值，
+  只比两侧都提供的语义字段，默认 warning 可关）。
 - 提交前：演示视频。
 
 ## 限制说明
