@@ -37,7 +37,7 @@ env:
   # 放仓库根则改成如 ../../gate-config.json
   # 固定工具版本，避免上游更新悄然改变门禁结果；
   # 升级时改这里的 tag（或完整 commit SHA）并先在 PR 里验证。
-  EPRJ3_CI_GATE_REF: v0.7.0
+  EPRJ3_CI_GATE_REF: v0.8.0
 
 jobs:
   eprj3-ci-gate:
