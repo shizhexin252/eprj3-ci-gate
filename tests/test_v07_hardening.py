@@ -33,7 +33,7 @@ class TestCiTemplateLoadsConfig(unittest.TestCase):
         self.assertIn("CONFIG_FILE: gate-config.json", text)
         self.assertIn('--config "$CONFIG_PATH"', text)
         self.assertIn("--require-project-index", text)
-        self.assertIn("EPRJ3_CI_GATE_REF: v0.9.0", text)
+        self.assertIn("EPRJ3_CI_GATE_REF: v0.10.0", text)
 
     def test_config_actually_changes_result(self):
         # 配置不是摆设：关掉 missing_footprint 后 case-missing
