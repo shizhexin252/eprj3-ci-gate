@@ -1,48 +1,4 @@
 # 开发日志
-
-## 2026-12-26 · v0.10 模板必然触发与 BOM 原始行号
-
-- CI 模板取消 `on.push/pull_request` 的 `paths` 过滤：
-  `CONFIG_FILE` 与配置 `bom_path` 可自定义文件名，白名单
-  兜不住任意命名，只改自定义文件时门禁静默不运行。取舍：
-  漏跑是门禁失效，多跑只是秒级记录（输入未变的提交本来
-  就绿）；通配兜底（**/*.csv 等）兜不住改扩展名且误触发
-  面大，不采用。模板加防回退注释 + `concurrency`
-  cancel-in-progress 减噪。已采用配置文件的仓库仍应把
-  `REQUIRE_CONFIG` 设为 "true"（默认 "false"）。
-- BOM 解析改用 `csv.reader.line_num`：删「先滤空行再
-  enumerate 编号」，逐条记录记原始物理行号（多行字段指向
-  记录结束行），空行在记录级跳过。表头前/行间/尾部空行
-  不再偏移 DNP 未知值、列数、数量、位号为空等报错行号；
-  重复位号升级为报两处行号；引号内嵌换行（含空行）字段
-  不再被预过滤砍坏。行号口径由「数据行序号」变「物理
-  行号」，与编辑器一致。
-- 单元测试增至 120 个（新增 test_v10_hardening.py 12 个
-  反例）；四案例退出码回归无变化，H610 样本复跑无回归
-  （1060/1060 位号、0 错误 64 警告、27 DNP）。
-  CI 模板 clone 固定 tag 更新为 v0.10.0。
-
-## 2026-12-26 · v0.9 配置防降级与 BOM DNP 严格取值
-
-- CI 模板新增 `REQUIRE_CONFIG`（默认 "false" 保兼容）：设为
-  true/1/yes（大小写不敏感）后 gate-config.json 缺失直接
-  `::error::` 红灯退出，删配置的 PR 不能降级为默认规则通过；
-  空值/其他值按 false 警告继续。工具侧不加 `--require-config`：
-  显式 `--config` 指向缺失文件本就 ParseError 退出码 2，
-  开关只需决定模板传不传 --config，模板层即可闭环。
-- BOM DNP 列严格取值：真值 dnp/yes/y/true/1/是/不装配/不焊，
-  假值 no/n/false/0/否/装配，空=装配（生成 BOM 只写 DNP/空）；
-  未知值（如 DNPP、yse、t/f、待定）抛 ParseError 带 CSV 行号，
-  经既有机制以 bom_stale error 拦截（与表头/数量/重复位号
-  等 BOM 格式错误一致，退出码 1），不再静默当装配。
-- 模拟使用者仓库验证（本地等价模拟模板 run 块 shell 逻辑，
-  工程放子目录 hardware/my-board，工具以本地源码代替 clone）：
-  配置缺失+REQUIRE_CONFIG=false → 警告后通过退出 0；
-  =true 与 =TRUE → ::error:: 退出 1；空值 → 警告退出 0；
-  配置 JSON 损坏 → 退出 2 报解析错误；BOM DNP 拼错 DNPP →
-  bom_stale 错误退出 1。三种情形均符合预期（模拟仓库未入库）。
-- 新增 tests/test_v09_hardening.py 反例测试。
-
 ## 2026-12-22 · v0.1 首版
 
 - 立项：嘉立创 EDA AI 工具生态热身赛「工具生态」赛道，
@@ -212,3 +168,62 @@
 - 单元测试增至 102 个（新增 test_v08_cross_side.py 12 个
   反例）；四案例退出码回归无变化。CI 模板 clone 固定
   tag 更新为 v0.8.0。
+
+## 2026-12-26 · v0.9 配置防降级与 BOM DNP 严格取值
+
+- CI 模板新增 `REQUIRE_CONFIG`（默认 "false" 保兼容）：设为
+  true/1/yes（大小写不敏感）后 gate-config.json 缺失直接
+  `::error::` 红灯退出，删配置的 PR 不能降级为默认规则通过；
+  空值/其他值按 false 警告继续。工具侧不加 `--require-config`：
+  显式 `--config` 指向缺失文件本就 ParseError 退出码 2，
+  开关只需决定模板传不传 --config，模板层即可闭环。
+- BOM DNP 列严格取值：真值 dnp/yes/y/true/1/是/不装配/不焊，
+  假值 no/n/false/0/否/装配，空=装配（生成 BOM 只写 DNP/空）；
+  未知值（如 DNPP、yse、t/f、待定）抛 ParseError 带 CSV 行号，
+  经既有机制以 bom_stale error 拦截（与表头/数量/重复位号
+  等 BOM 格式错误一致，退出码 1），不再静默当装配。
+- 模拟使用者仓库验证（本地等价模拟模板 run 块 shell 逻辑，
+  工程放子目录 hardware/my-board，工具以本地源码代替 clone）：
+  配置缺失+REQUIRE_CONFIG=false → 警告后通过退出 0；
+  =true 与 =TRUE → ::error:: 退出 1；空值 → 警告退出 0；
+  配置 JSON 损坏 → 退出 2 报解析错误；BOM DNP 拼错 DNPP →
+  bom_stale 错误退出 1。三种情形均符合预期（模拟仓库未入库）。
+- 新增 tests/test_v09_hardening.py 反例测试。
+
+## 2026-12-26 · v0.10 模板必然触发与 BOM 原始行号
+
+- CI 模板取消 `on.push/pull_request` 的 `paths` 过滤：
+  `CONFIG_FILE` 与配置 `bom_path` 可自定义文件名，白名单
+  兜不住任意命名，只改自定义文件时门禁静默不运行。取舍：
+  漏跑是门禁失效，多跑只是秒级记录（输入未变的提交本来
+  就绿）；通配兜底（**/*.csv 等）兜不住改扩展名且误触发
+  面大，不采用。模板加防回退注释 + `concurrency`
+  cancel-in-progress 减噪。已采用配置文件的仓库仍应把
+  `REQUIRE_CONFIG` 设为 "true"（默认 "false"）。
+- BOM 解析改用 `csv.reader.line_num`：删「先滤空行再
+  enumerate 编号」，逐条记录记原始物理行号（多行字段指向
+  记录结束行），空行在记录级跳过。表头前/行间/尾部空行
+  不再偏移 DNP 未知值、列数、数量、位号为空等报错行号；
+  重复位号升级为报两处行号；引号内嵌换行（含空行）字段
+  不再被预过滤砍坏。行号口径由「数据行序号」变「物理
+  行号」，与编辑器一致。
+- 单元测试增至 120 个（新增 test_v10_hardening.py 12 个
+  反例）；四案例退出码回归无变化，H610 样本复跑无回归
+  （1060/1060 位号、0 错误 64 警告、27 DNP）。
+  CI 模板 clone 固定 tag 更新为 v0.10.0。
+
+## 2027-01-01 · v0.10.1 审计修复
+
+- HTML 报告无已提交 BOM 时行数输出字面量 {}（字符串拼接
+  优先级 bug，format 只作用于后半段），修复并重生
+  examples/sample-report.html，补断言行内含数字。
+- check --explain 失败不再改写门禁退出码（只 stderr 警告，
+  与 README 降级原则对齐）；检查无问题时不调用模型、
+  不索要 key。explain 子命令单独失败仍退出码 2。
+- 配置未知顶层键抛 ParseError 并列出可用键，拼写错误
+  不再静默失效。
+- bom --require-project-index 传入 load_project，不再是死开关。
+- 文档对齐：README 模板不设 paths 过滤旧措辞、配置示例补
+  cross_side_attrs、单元测试数；cli docstring 补 html；
+  sample-explain 复现命令补全；本日志按 v0.1→v0.10 理顺。
+- 单元测试增至 126 个（新增 test_v101_audit_fixes.py 6 个反例）。
