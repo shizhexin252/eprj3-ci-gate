@@ -24,6 +24,13 @@ import json
 from .parser import ParseError
 from .rules import DEFAULT_LEVELS, LEVELS
 
+KNOWN_KEYS = frozenset({
+    "rules", "supplier_part_exempt", "supplier_part_exempt_prefixes",
+    "bom_path", "require_both_sides", "require_bom",
+    "allow_skipped_lines", "require_project_index",
+    "cross_side_attrs", "ai",
+})
+
 
 def load_config(path):
     if not path:
@@ -37,6 +44,11 @@ def load_config(path):
         raise ParseError(f"配置文件不是合法 JSON {path}: {exc}") from exc
     if not isinstance(config, dict):
         raise ParseError("配置文件顶层必须是 JSON 对象")
+    unknown = sorted(set(config) - KNOWN_KEYS)
+    if unknown:
+        raise ParseError(
+            f"未知配置键 {', '.join(unknown)}（拼写错误会被静默忽略，"
+            f"故直接报错），可用键: {', '.join(sorted(KNOWN_KEYS))}")
     rules = config.get("rules", {})
     if not isinstance(rules, dict):
         raise ParseError("配置 rules 必须是对象")
