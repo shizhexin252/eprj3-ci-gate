@@ -28,7 +28,7 @@ footer{color:#656d76;font-size:.85rem;margin-top:2rem}
 <ul>
 <li>原理图：1 页，3 个位号</li>
 <li>PCB：1 个文件，3 个位号</li>
-<li>BOM：工程可生成 {} 行（未发现已提交 bom.csv，跳过过期校验）</li>
+<li>BOM：工程可生成 2 行（未发现已提交 bom.csv，跳过过期校验）</li>
 
 </ul>
 <h2>规则分组</h2>
@@ -36,6 +36,7 @@ footer{color:#656d76;font-size:.85rem;margin-top:2rem}
 <h2>问题清单</h2>
 <table><tr><th>级别</th><th>规则</th><th>位号</th><th>说明</th></tr>
 <tr class="error"><td>❌ 错误</td><td>原理图与 PCB 位号不一致</td><td>R2</td><td>原理图中有此位号，但 PCB 中没有（改了原理图未同步 PCB？）</td></tr><tr class="error"><td>❌ 错误</td><td>原理图与 PCB 位号不一致</td><td>R3</td><td>PCB 中有此位号，但原理图中没有</td></tr></table>
+
 <footer>由 eprj3-ci-gate 生成 · 离线检查，不修改工程文件</footer>
 </body>
 </html>
