@@ -124,8 +124,8 @@ def render_html(result, explanation=None) -> str:
         bom_line = ("<li>BOM：已校验 {}（工程生成 {} 行）</li>".format(
             esc(str(stats["bom_file"])), stats.get("bom_rows", 0)))
     elif stats.get("bom_rows") is not None:
-        bom_line = "<li>BOM：工程可生成 {} 行（未发现已提交 bom.csv，"
-        bom_line += "跳过过期校验）</li>".format(stats.get("bom_rows", 0))
+        bom_line = ("<li>BOM：工程可生成 {} 行（未发现已提交 bom.csv，"
+                    "跳过过期校验）</li>".format(stats.get("bom_rows", 0)))
     explain_block = ""
     if explanation:
         explain_block = "<h2>AI 修复建议</h2>\n" + _md_to_html(explanation)
