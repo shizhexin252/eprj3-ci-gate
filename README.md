@@ -23,7 +23,34 @@
 > 工具查导出后的制造文件；本工具定位是**工程源文件的提交门禁**，
 > 回答「这次提交能不能过」。
 
-## 功能（v0.10 已实现）
+## 快速开始（30 秒）
+
+需要 Python 3.9+，零第三方依赖。克隆后直接跑示例，再换成你的工程：
+
+```bash
+git clone https://github.com/shizhexin252/eprj3-ci-gate.git
+cd eprj3-ci-gate
+python -m eprj3_ci_gate examples/case-pass       # ✅ 通过，退出码 0
+python -m eprj3_ci_gate examples/case-mismatch   # ❌ 拦截，退出码 1
+python -m eprj3_ci_gate <你的 .eprj3 工程目录>    # 检查自己的工程
+```
+
+退出码：`0` 通过（可有警告）/ `1` 有错误级问题被拦截 /
+`2` 用法或解析错误。接入 CI 见下文「安装与运行」。
+
+### 报告样例导航
+
+| 想看什么 | 去哪 |
+|---|---|
+| HTML 报告长什么样 | [examples/sample-report.html](examples/sample-report.html)（浏览器打开） |
+| AI 解释层真实输出 | [examples/sample-explain.md](examples/sample-explain.md) |
+| 四个示例案例与预期 | [examples/README.md](examples/README.md) |
+| H610 真实工程走查 | [docs/real-project-walkthrough.md](docs/real-project-walkthrough.md) |
+| H610 逐规则验证报告 | [docs/h610-validation-report.md](docs/h610-validation-report.md) |
+| .eprj3 格式解析笔记 | [docs/format-notes.md](docs/format-notes.md) |
+| 版本更新日志 | [CHANGELOG.md](CHANGELOG.md) |
+
+## 功能（v0.10 已实现，9 条规则）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -95,9 +122,6 @@
   结果发给 OpenAI 兼容大模型，生成按严重程度排序的中文修复建议；
   不填 key 时离线检查行为完全不变。详见下文「AI 解释层」。
 
-### 计划中（未实现）
-
-- 后续：PR 评论报告。
 
 ## 安装与运行
 
@@ -191,7 +215,11 @@ python -m eprj3_ci_gate <工程目录> --format html --explain --output report.h
 TeleAI 端点默认发送 `chat_template_kwargs.enable_thinking=false`
 关思考（配置文件 `ai.disable_thinking` 可覆盖）；其他端点默认不发送。
 AI 调用失败（无 key/网络/接口错误）退出码为 2 并给出中文原因，
-不影响离线检查本身。
+不影响离线检查本身。**降级原则**：explain 是可选增强，永远不
+改变门禁结论——检查的退出码只由 9 条规则决定；没 key、断网、
+模型报错时，离线报告照常产出，CI 红绿灯不受 AI 层影响。
+启用只需设置 `EPRJ3_AI_API_KEY` 一个环境变量，删除该变量即
+完全回到纯离线模式。
 
 ## 测试案例与预期结果
 
@@ -258,6 +286,15 @@ python -m unittest discover -s tests -v
 - v0.10（当前）：CI 模板取消 paths 过滤防自定义文件名
   静默不触发；BOM 报错改原始物理行号。
 - 提交前：演示视频。
+
+## Roadmap
+
+- 近期：PR 评论报告（把 Markdown 报告贴到 PR 评论区）；
+  演示视频按 v0.10 重录（9 规则 + 三种报告 + explain + Action）。
+- 中期：装配变体（variant）文件解析；更多真实工程样本回归；
+  规则插件化接口评估。
+- 长期：与嘉立创 EDA 官方生态对接（扩展/插件形态评估），
+  保持离线、零依赖、一条命令可复现的定位不变。
 
 ## 限制说明
 
