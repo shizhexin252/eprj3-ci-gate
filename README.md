@@ -50,7 +50,7 @@ python -m eprj3_ci_gate <你的 .eprj3 工程目录>    # 检查自己的工程
 | .eprj3 格式解析笔记 | [docs/format-notes.md](docs/format-notes.md) |
 | 版本更新日志 | [CHANGELOG.md](CHANGELOG.md) |
 
-## 功能（v0.10 已实现，9 条规则）
+## 功能（v0.10.1 已实现，9 条规则）
 
 | 规则 | 默认级别 | 说明 |
 |---|---|---|
@@ -76,8 +76,9 @@ python -m eprj3_ci_gate <你的 .eprj3 工程目录>    # 检查自己的工程
 - **BOM 过期校验**：检查时若工程目录有 `bom.csv`（或 `--bom` /
   配置 `bom_path` 指定），自动与工程比对，差异逐条报红；
   没有 BOM 文件则跳过。比对容忍 CRLF、末尾空行与列序不同。
-- 附 GitHub Action 模板，push/PR 时自动门禁；触发路径覆盖
-  子目录工程与配置文件，工具版本固定 tag 不随上游漂移。
+- 附 GitHub Action 模板，push/PR 时自动门禁；模板不设
+  `paths` 路径过滤，子目录工程与自定义命名的配置文件改动
+  照样触发，工具版本固定 tag 不随上游漂移。
 - **严格解析**（v0.5，v0.6 补 header 结构校验）：源文件有格式
   错误记录行（含 `[]||{}|` 这类 header 非对象的合法 JSON 行）
   时默认退出码 2 并报告文件与行号，避免坏行恰是器件记录时
@@ -153,7 +154,8 @@ python -m eprj3_ci_gate <工程目录> --bom path/to/bom.csv   # 指定路径
   "require_both_sides": true,
   "require_bom": false,
   "allow_skipped_lines": false,
-  "require_project_index": false
+  "require_project_index": false,
+  "cross_side_attrs": true
 }
 ```
 
@@ -214,10 +216,12 @@ python -m eprj3_ci_gate <工程目录> --format html --explain --output report.h
 注：Xing 系列默认深度思考会把输出额度耗在思考过程上，
 TeleAI 端点默认发送 `chat_template_kwargs.enable_thinking=false`
 关思考（配置文件 `ai.disable_thinking` 可覆盖）；其他端点默认不发送。
-AI 调用失败（无 key/网络/接口错误）退出码为 2 并给出中文原因，
-不影响离线检查本身。**降级原则**：explain 是可选增强，永远不
-改变门禁结论——检查的退出码只由 9 条规则决定；没 key、断网、
-模型报错时，离线报告照常产出，CI 红绿灯不受 AI 层影响。
+**降级原则**：explain 是可选增强，永远不改变门禁结论——
+检查的退出码只由 9 条规则决定。`check --explain` 时 AI 调用
+失败（无 key/断网/模型报错）只在 stderr 警告，离线报告照常
+产出，退出码仍为门禁结论（0/1），CI 红绿灯不受 AI 层影响；
+检查无问题时不调用模型、不索要 key。只有单独运行 `explain`
+子命令（其唯一目的就是生成建议）失败时退出码才为 2。
 启用只需设置 `EPRJ3_AI_API_KEY` 一个环境变量，删除该变量即
 完全回到纯离线模式。
 
@@ -235,7 +239,7 @@ AI 调用失败（无 key/网络/接口错误）退出码为 2 并给出中文�
 | AI 解释层 dry-run | `python -m eprj3_ci_gate explain examples/case-missing --dry-run` | 打印完整 prompt 不联网，退出码 1 |
 | AI 解释层真实调用 | 配 key 后 `python -m eprj3_ci_gate explain examples/case-missing` | 中文修复建议，见 examples/sample-explain.md |
 
-单元测试：
+单元测试（共 126 个，含审计修复反例）：
 
 ```bash
 python -m unittest discover -s tests -v
@@ -283,8 +287,11 @@ python -m unittest discover -s tests -v
   只比两侧都提供的语义字段，默认 warning 可关）。
 - v0.9：CI 模板 REQUIRE_CONFIG 防删配置降级；
   BOM DNP 列未知值报行号拦截。
-- v0.10（当前）：CI 模板取消 paths 过滤防自定义文件名
+- v0.10：CI 模板取消 paths 过滤防自定义文件名
   静默不触发；BOM 报错改原始物理行号。
+- v0.10.1（当前）：审计修复——HTML 报告无 BOM 行数、
+  --explain 降级不改退出码、配置未知键报错、
+  bom --require-project-index 生效。
 - 提交前：演示视频。
 
 ## Roadmap
