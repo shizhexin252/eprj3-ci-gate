@@ -38,7 +38,7 @@ class TestTemplateNoPathsFilter(unittest.TestCase):
         self.assertIn("不设 paths 路径过滤", self.text)
         self.assertIn("不要为减噪把 paths 加回来", self.text)
         self.assertIn("cancel-in-progress: true", self.text)
-        self.assertIn("EPRJ3_CI_GATE_REF: v0.10.0", self.text)
+        self.assertIn("EPRJ3_CI_GATE_REF: v0.10.1", self.text)
 
     def test_require_config_reminder_kept(self):
         self.assertIn('REQUIRE_CONFIG: "false"', self.text)
