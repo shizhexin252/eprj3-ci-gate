@@ -1,7 +1,7 @@
 """命令行入口。
 
 用法：
-  python -m eprj3_ci_gate <工程目录> [--format markdown|json]
+  python -m eprj3_ci_gate <工程目录> [--format markdown|json|html]
       [--config 配置文件] [--bom 已提交BOM路径] [--output 报告文件]
   python -m eprj3_ci_gate check <工程目录> [同上]   # 显式检查子命令
   python -m eprj3_ci_gate bom <工程目录> [-o bom.csv]  # 生成标准 BOM
@@ -14,7 +14,10 @@
 AI 解释层默认关闭：仅 explain 子命令或 --explain 时才调用模型，
 需环境变量 EPRJ3_AI_API_KEY（可选 EPRJ3_AI_BASE_URL/EPRJ3_AI_MODEL）；
 --dry-run 只打印 prompt 不调用，无 key 也可复现。
-退出码：0 通过（可有警告）/ 1 有错误级问题 / 2 用法、解析或 AI 调用错误。
+退出码：0 通过（可有警告）/ 1 有错误级问题 / 2 用法或解析错误；
+explain 子命令单独调用失败（无 key/网络/接口错误）退出码 2，
+check --explain 失败只警告、不改变门禁退出码（降级原则）；
+检查无问题时不调用模型、不索要 key。
 """
 from __future__ import annotations
 
@@ -141,20 +144,19 @@ def _run_check(argv) -> int:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
     explanation = None
-    explain_failed = False
-    if args.explain:
+    if args.explain and result.issues:
         ai = resolve_ai_config(config, base_url=args.ai_base_url,
                                model=args.ai_model)
         try:
             explanation, _usage = explain_result(result, ai)
         except ExplainError as exc:
-            print(f"错误: AI 解释层调用失败: {exc}", file=sys.stderr)
-            explain_failed = True
+            # 降级原则：AI 层是可选增强，失败只警告，
+            # 离线报告照常产出，门禁退出码只由规则决定。
+            print(f"警告: AI 解释层调用失败，已跳过建议: {exc}",
+                  file=sys.stderr)
     text = {"json": render_json, "html": render_html}.get(
         args.format, render_markdown)(result, explanation=explanation)
     if not _write_output(text, args.output):
-        return 2
-    if explain_failed:
         return 2
     return 0 if result.passed else 1
 
@@ -225,7 +227,8 @@ def _run_bom(argv) -> int:
     args = build_bom_arg_parser().parse_args(argv)
     try:
         project = load_project(
-            args.project, allow_skipped_lines=args.allow_skipped_lines)
+            args.project, allow_skipped_lines=args.allow_skipped_lines,
+            require_project_index=bool(args.require_project_index))
     except ParseError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
