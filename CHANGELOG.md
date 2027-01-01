@@ -1,5 +1,15 @@
 # 更新日志
 
+## v0.10.1（2027-01-01）
+- 审计修复：HTML 报告无已提交 BOM 时行数不再输出字面量 {}，
+  examples/sample-report.html 已重生。
+- `check --explain` 失败只警告、不改门禁退出码（降级原则）；
+  检查无问题时不调用模型、不索要 key。
+- 配置未知顶层键报错并列出可用键，不再静默忽略拼写错误。
+- `bom --require-project-index` 真正生效（此前是死开关）。
+- 文档对齐（模板不设 paths 过滤、配置示例补 cross_side_attrs、
+  DEVLOG 顺序理顺）；单元测试 126 个。
+
 ## v0.10（2026-12-26）
 - CI 模板取消 `paths` 路径过滤：自定义 `CONFIG_FILE`/`bom_path`
   文件名改动也能必然触发门禁，模板用 concurrency 减噪。
